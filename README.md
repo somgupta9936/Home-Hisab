@@ -12,7 +12,8 @@ Do not point this application at the Bombay Selection House ERP Appwrite project
 
 ## Source files
 - `index.html` — application shell and Appwrite SDK loader
-- `app.js` — application logic
+- `app.js` — runtime loader for the application logic
+- `app.js.gz.b64` — gzip-compressed application source payload (decoded in the browser using the Compression Streams API)
 - `styles.css` — responsive UI
 
 ## Current modules
@@ -33,7 +34,7 @@ Do not point this application at the Bombay Selection House ERP Appwrite project
 - Verify all Appwrite table/column statuses and permissions before production use.
 
 ## Local checks
-Run `node --check app.js` to check JavaScript syntax. Serve this directory using a local static HTTP server for browser testing.
+The application source payload was checked locally by decoding the gzip/base64 file and running `node --check` on the recovered JavaScript. The runtime requires a modern browser with `DecompressionStream` support. Serve this directory using a local static HTTP server for browser testing.
 
 ## Appwrite Site deployment settings
 - Site ID: `home-hisab-web`
