@@ -28,6 +28,7 @@ function sum(arr){return arr.reduce((n,x)=>n+Number(x.amount||0),0)}
 function setAuth(mode){state.authMode=mode;$$('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===mode));$('#authSubmit').textContent=mode==='login'?'लॉगिन करें':'अकाउंट बनाएँ'}
 $$('[data-auth]').forEach(b=>b.addEventListener('click',()=>setAuth(b.dataset.auth)));
 $('#authForm').addEventListener('submit',async e=>{e.preventDefault();const submit=$('#authSubmit');submit.disabled=true;$('#authMsg').textContent='कृपया प्रतीक्षा करें…';try{await authReady;const phone=$('#authPhone').value.replace(/\D/g,'').slice(-10),pin=$('#authPin').value;if(!/^\d{10}$/.test(phone)||!/^\d{4}$/.test(pin))throw new Error('10 अंकों का मोबाइल नंबर और 4 अंकों का PIN भरें।');const auth=await callMemberAdmin({action:'login',phone,pin});await account.createSession({userId:auth.userId,secret:auth.secret});$('#authMsg').textContent='लॉगिन सफल — परिवार का डेटा लोड हो रहा है…';await boot();if(state.user)$('#authMsg').textContent=''}catch(err){$('#authMsg').textContent=err.message||'लॉगिन नहीं हो पाया। जानकारी जाँचें।'}finally{submit.disabled=false}});
+$('#legacyAuthForm')?.addEventListener('submit',async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;$('#authMsg').textContent='पुराने Admin खाते से लॉगिन हो रहा है…';try{await authReady;await account.createEmailPasswordSession({email:$('#legacyEmail').value.trim(),password:$('#legacyPassword').value});await boot();if(state.user)$('#authMsg').textContent=''}catch(err){$('#authMsg').textContent=err.message||'पुराने खाते से लॉगिन नहीं हुआ।'}finally{btn.disabled=false}});
 async function performLogout(button){if(button){button.disabled=true;button.textContent='लॉगआउट…'}try{await account.deleteSession({sessionId:'current'})}catch(e){console.warn('Session logout:',e.message)}state.user=null;state.membership=null;location.replace(location.pathname)}$('#logoutBtn')?.addEventListener('click',()=>performLogout($('#logoutBtn')));$('#logoutSideBtn')?.addEventListener('click',()=>performLogout($('#logoutSideBtn')));
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b)return;go(b.dataset.page)});
 $('#quickAdd').addEventListener('click',()=>openEntry('expenses'));
@@ -164,6 +165,8 @@ async function requireFreshLogin(){
  $('#authView').classList.remove('hidden');
  $('#authPhone').value='';
  $('#authPin').value='';
+ if($('#legacyEmail'))$('#legacyEmail').value='';
+ if($('#legacyPassword'))$('#legacyPassword').value='';
  $('#authMsg').textContent='लॉगिन के लिए मोबाइल नंबर और 4 अंकों का PIN भरें।';
  setAuth('login');
 }
