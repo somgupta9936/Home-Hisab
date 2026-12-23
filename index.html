@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#123c35"><title>Home Hisab — परिवार का हिसाब</title>
-<link rel="stylesheet" href="styles.css?v=20261223phonepin1">
+<link rel="stylesheet" href="styles.css?v=20261223phonepin2">
 <script src="https://cdn.jsdelivr.net/npm/appwrite@30.1.0" onerror="this.onerror=null;this.src='https://sdk.appwrite.io/web/30.1.0/sdk.min.js'"></script>
 </head>
 <body>
@@ -12,7 +12,7 @@
     <div class="brand-mark">₹</div><p class="eyebrow">FAMILY FINANCE MANAGER</p><h1>Home Hisab</h1><p class="muted">घर की आय, खर्च और बचत — एक जगह।</p>
     
     <form id="authForm"><label>मोबाइल नंबर<input id="authPhone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="username" required placeholder="10 अंकों का मोबाइल नंबर"></label><label>4 अंकों का PIN<input id="authPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="current-password" required placeholder="4 digit PIN"></label><button class="primary full" id="authSubmit">लॉगिन करें</button></form>
-    <p class="tiny">Admin द्वारा बनाया गया मोबाइल नंबर और 4 अंकों का PIN इस्तेमाल करें। 5 गलत प्रयासों पर लॉगिन 15 मिनट के लिए लॉक होगा।</p><p id="authMsg" class="notice" role="status"></p>
+    <p class="tiny">Admin द्वारा बनाया गया मोबाइल नंबर और 4 अंकों का PIN इस्तेमाल करें। 5 गलत प्रयासों पर लॉगिन 15 मिनट के लिए लॉक होगा।</p><details class="tiny" style="margin-top:14px"><summary>पहली बार PIN सेट करने के लिए पुराना Admin लॉगिन</summary><form id="legacyAuthForm" style="margin-top:10px"><label>पुराना Admin ईमेल<input id="legacyEmail" type="email" autocomplete="username" placeholder="Admin email" required></label><label>पुराना पासवर्ड<input id="legacyPassword" type="password" autocomplete="current-password" placeholder="पुराना पासवर्ड" required></label><button class="secondary full" type="submit">पुराने खाते से लॉगिन</button></form><p>इसे केवल पहली बार PIN सेट करने के लिए इस्तेमाल करें।</p></details><p id="authMsg" class="notice" role="status"></p>
   </div>
 </div>
 <div id="appView" class="app hidden">
@@ -35,5 +35,5 @@
   </main>
 </div>
 <div id="modalRoot"></div><div id="toast" class="toast" role="status"></div>
-<script src="app.js?v=20261223phonepin1"></script>
+<script src="app.js?v=20261223phonepin2"></script>
 </body></html>
