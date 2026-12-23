@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#123c35"><title>Home Hisab — परिवार का हिसाब</title>
-<link rel="stylesheet" href="styles.css?v=20261223logout1">
+<link rel="stylesheet" href="styles.css?v=20261223authfix1">
 <script src="https://cdn.jsdelivr.net/npm/appwrite@30.1.0" onerror="this.onerror=null;this.src='https://sdk.appwrite.io/web/30.1.0/sdk.min.js'"></script>
 </head>
 <body>
 <div id="authView" class="auth-shell">
   <div class="auth-card">
     <div class="brand-mark">₹</div><p class="eyebrow">FAMILY FINANCE MANAGER</p><h1>Home Hisab</h1><p class="muted">घर की आय, खर्च और बचत — एक जगह।</p>
-    <div class="auth-tabs"><button class="active" data-auth="login">लॉगिन</button><button data-auth="register">पहला अकाउंट बनाएँ</button></div>
+    
     <form id="authForm"><label>ईमेल<input id="authEmail" type="email" autocomplete="username" required placeholder="आपका ईमेल"></label><label>पासवर्ड<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required placeholder="कम से कम 8 अक्षर"></label><button class="primary full" id="authSubmit">लॉगिन करें</button></form>
-    <p class="tiny">एक साझा परिवार लॉगिन के लिए पहला अकाउंट बनाएँ। ईमेल/पासवर्ड Appwrite में सुरक्षित रहेगा।</p><p id="authMsg" class="notice" role="status"></p>
+    <p class="tiny">परिवार खाते में केवल आमंत्रित सदस्य ही ईमेल और पासवर्ड से लॉगिन कर सकते हैं।</p><p id="authMsg" class="notice" role="status"></p>
   </div>
 </div>
 <div id="appView" class="app hidden">
@@ -30,10 +30,10 @@
     <button class="nav-item" data-page="cards">▣ <span>क्रेडिट कार्ड</span></button>
     <button class="nav-item" data-page="loans">↔ <span>लोन / उधार</span></button>
   </nav><div class="side-bottom"><span class="secure-dot"></span> निजी परिवार खाता</div></aside>
-  <main class="main"><header class="topbar"><div><p class="eyebrow">HOME FINANCE</p><h2 id="pageTitle">डैशबोर्ड</h2></div><div class="top-actions"><select id="profileSelect" aria-label="कौन इस्तेमाल कर रहा है" title="परिवार सदस्य चुनें"></select><span id="todayLabel" class="muted"></span><button class="primary" id="quickAdd">＋ खर्च जोड़ें</button><button class="logout-top" id="logoutBtn" type="button">लॉगआउट ↗</button></div></header>
+  <main class="main"><header class="topbar"><div><p class="eyebrow">HOME FINANCE</p><h2 id="pageTitle">डैशबोर्ड</h2></div><div class="top-actions"><span id="todayLabel" class="muted"></span><button class="primary" id="quickAdd">＋ खर्च जोड़ें</button><button class="logout-top" id="logoutBtn" type="button">लॉगआउट ↗</button></div></header>
     <section id="pageContent"></section><footer>Home Hisab <span>•</span> आपका घरेलू हिसाब, आपके नियंत्रण में</footer>
   </main>
 </div>
 <div id="modalRoot"></div><div id="toast" class="toast" role="status"></div>
-<script src="app.js?v=20261223logout1"></script>
+<script src="app.js?v=20261223authfix1"></script>
 </body></html>
