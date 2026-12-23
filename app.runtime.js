@@ -152,4 +152,14 @@ async function migrateFamilyPermissions(){
 }
 async function backup(){const payload={app:'Home Hisab',version:1,created_at:new Date().toISOString(),tables:{}};for(const [k,t] of Object.entries(tables))payload.tables[k]=state.rows[k];const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`home-hisab-backup-${today()}.json`;a.click();URL.revokeObjectURL(a.href);toast('बैकअप डाउनलोड शुरू हुआ')}
 async function restore(e){const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(p.app!=='Home Hisab'||!p.tables)throw new Error('यह Home Hisab बैकअप नहीं है');if(!confirm('बैकअप के रिकॉर्ड मौजूदा डेटा में जोड़े जाएँगे। जारी रखें?'))return;let count=0;for(const [k,rows] of Object.entries(p.tables)){if(!tables[k]||!Array.isArray(rows))continue;for(const row of rows){if(!row.$id)continue;try{await db.createRow({databaseId:DATABASE,tableId:tables[k],rowId:row.$id,data:Object.fromEntries(Object.entries(row).filter(([key])=>!key.startsWith('$'))),permissions:rowPerms()});count++}catch(err){if(!String(err.message).includes('already exists'))console.warn(err.message)}}}await loadAll();render();toast(`${count} रिकॉर्ड Restore हुए`)}catch(err){toast('Restore नहीं हुआ: '+err.message)}e.target.value=''}
-boot();
+async function requireFreshLogin(){
+ try{await account.deleteSession({sessionId:'current'});}catch(e){}
+ state.user=null;state.membership=null;
+ $('#appView').classList.add('hidden');
+ $('#authView').classList.remove('hidden');
+ $('#authEmail').value='';
+ $('#authPassword').value='';
+ $('#authMsg').textContent='लॉगिन के लिए ईमेल और पासवर्ड दोनों भरें।';
+ setAuth('login');
+}
+requireFreshLogin();
