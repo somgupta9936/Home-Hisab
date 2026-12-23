@@ -1,7 +1,7 @@
 /* Home Hisab runtime loader. Application source is gzip-compressed in app.js.gz.b64. */
 (async()=>{
  try{
-  const response=await fetch('app.js.gz.b64?v=20261222final2');
+  const response=await fetch('app.js.gz.b64?v=20261223final2');
   if(!response.ok) throw new Error('App code download failed: '+response.status);
   const encoded=(await response.text()).trim();
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
