@@ -40,9 +40,16 @@ export default async ({ req, res, error }) => {
       return res.json({ ok: true, userId: user.$id, email: user.email, name, role, reused: !!found.users?.length });
     }
     if (action === 'reset') {
-      if (!userId || password.length < 8) return res.json({ ok: false, message: 'सदस्य और कम से कम 8 अक्षर का नया पासवर्ड जरूरी है।' }, 400);
-      await users.updatePassword({ userId, password });
-      return res.json({ ok: true, userId, message: 'पासवर्ड बदल दिया गया।' });
+      if ((!userId && !email) || password.length < 8) return res.json({ ok: false, message: 'सदस्य का ईमेल/ID और कम से कम 8 अक्षर का नया पासवर्ड जरूरी है।' }, 400);
+      let targetId = userId;
+      if (!targetId) {
+        const found = await users.list({ search: email });
+        const target = (found.users || []).find(u => String(u.email || '').toLowerCase() === email);
+        if (!target) return res.json({ ok: false, message: 'इस ईमेल का Appwrite login account नहीं मिला।' }, 404);
+        targetId = target.$id;
+      }
+      await users.updatePassword({ userId: targetId, password });
+      return res.json({ ok: true, userId: targetId, message: 'पासवर्ड बदल दिया गया।' });
     }
     return res.json({ ok: false, message: 'Unknown action' }, 400);
   } catch (e) {
