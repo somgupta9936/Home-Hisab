@@ -80,7 +80,7 @@ export default async ({ req, res, error }) => {
       }
       await tables.updateRow({ databaseId: DATABASE, tableId: SECRETS, rowId: secretRow.$id, data: { pin_failures: 0, pin_locked_until: null } });
       const token = await users.createToken({ userId: secretRow.user_id, length: 32 });
-      return res.json({ ok: true, userId: secretRow.user_id, secret: token.secret, name: member.name });
+      return res.json({ ok: true, userId: secretRow.user_id, tokenId: token.$id || token.id || token.tokenId, secret: token.secret, name: member.name });
     }
 
     if (action === 'create') {
