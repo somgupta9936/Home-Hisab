@@ -7,7 +7,7 @@ const FAMILY_TEAM='home-hisab-family';
 const {Client,Account,Teams,TablesDB,Storage,Functions,ID,Query,Permission,Role}=window.Appwrite||{};
 if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySelector('#authMsg').textContent='Appwrite SDK लोड नहीं हुआ। पेज Refresh करें या इंटरनेट कनेक्शन जाँचें।';throw new Error('Appwrite Web SDK failed to load');}
 const familyRowPerms=()=>[Permission.read(Role.team(FAMILY_TEAM)),Permission.update(Role.team(FAMILY_TEAM)),Permission.delete(Role.team(FAMILY_TEAM,'owner'))];
-const rowPerms=()=>familyRowPerms();
+const rowPerms=()=>[Permission.read(Role.team(FAMILY_TEAM)),Permission.update(Role.team(FAMILY_TEAM)),Permission.delete(Role.team(FAMILY_TEAM,'editor'))];
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
 const $=s=>document.querySelector(s); const $$=s=>[...document.querySelectorAll(s)];
