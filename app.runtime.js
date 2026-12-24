@@ -228,4 +228,4 @@ async function requireFreshLogin(){
  $('#authMsg').textContent='लॉगिन के लिए मोबाइल नंबर और 4 अंकों का PIN भरें।';
  setAuth('login');
 }
-authReady=requireFreshLogin();
+authReady=Promise.resolve();
