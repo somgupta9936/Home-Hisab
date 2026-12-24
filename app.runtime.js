@@ -105,7 +105,7 @@ $('#modalRoot').innerHTML=`<div class="modal-backdrop"><div class="modal"><h3>${
  delete data.finance_account_id;if(!data.bill_cycle)delete data.bill_cycle;
  const payId=id||ID.unique();let paymentTx=null,paymentCommitted=false;
  try{
-  if(needsFinance&&financeAccount){
+  if(linkedFinance&&financeAccount){
    paymentTx=await db.createTransaction({ttl:60});
    if(id)await db.updateRow({databaseId:DATABASE,tableId:tables.payments,rowId:id,data,transactionId:paymentTx.$id});
    else await db.createRow({databaseId:DATABASE,tableId:tables.payments,rowId:payId,data,permissions:rowPerms(),transactionId:paymentTx.$id});
