@@ -126,7 +126,7 @@ async function finalizeBill(accountId){
  const start=(a.cycle_start||a.start_date||today()).slice(0,10);
  const closeDate=prompt('बिल किस तारीख तक बंद करना है? YYYY-MM-DD',today());
  if(closeDate===null)return;
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(closeDate)||closeDate<start||closeDate>today()){toast('बिल बंद करने की तारीख खाता शुरू होने और आज के बीच होनी चाहिए');return}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(closeDate)||closeDate<start||closeDate>today()){toast('बिल बंद करने की तारीख खाता शुरू होने और आज के बीच होनी चाहिए');return}
  const z=accountSummary({...a,cycle_end:closeDate+'T12:00:00'});
  if(!z.valid){toast('बिल अवधि सही नहीं है');return}
  const cycle=`${z.cycleStart} से ${closeDate}`,cycleKey=`${z.cycleStart}|${closeDate}`;
