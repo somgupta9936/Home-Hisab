@@ -12,8 +12,7 @@ const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
 const $=s=>document.querySelector(s); const $$=s=>[...document.querySelectorAll(s)];
 let authReady=Promise.resolve();
-// Restore an existing Appwrite session on refresh; only show login when no valid session exists.
-(async()=>{try{await account.get();await boot()}catch(e){/* No active session: keep the login form visible. */}})();
+// Require the family member's mobile + PIN at each fresh page load. A stored Appwrite session alone must not unlock family data.
 const state={user:null,page:'overview',authMode:'login',rows:{expenses:[],extra:[],income:[],folders:[],budgets:[],accounts:[],absences:[],payments:[],members:[],logs:[],purchases:[],finance:[],transactions:[],cards:[],loans:[]},familyName:'',membership:null,teamRoles:['owner'],lang:'hi'};
 const tables={expenses:'expenses',extra:'extra-expenses',income:'income',folders:'expense-folders',budgets:'budgets',accounts:'monthly-accounts',absences:'absences',payments:'payments',members:'family-members',logs:'activity-log',purchases:'account-purchases',finance:'finance-accounts',transactions:'finance-transactions',cards:'credit-cards',loans:'loan-accounts'};
 const names={overview:'डैशबोर्ड',daily:'रोज़ के खर्च',extra:'अतिरिक्त खर्च',income:'आय / प्राप्त पैसे',folders:'खर्च फोल्डर',budgets:'मासिक बजट',accounts:'दूध और चारा',reports:'रिपोर्ट',settings:'सेटिंग / बैकअप',finance:'बैंक / कैश खाते',cards:'क्रेडिट कार्ड',loans:'लोन / उधार'};
