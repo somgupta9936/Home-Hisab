@@ -12,6 +12,8 @@ const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
 const $=s=>document.querySelector(s); const $$=s=>[...document.querySelectorAll(s)];
 let authReady=Promise.resolve();
+// Restore the existing Appwrite session on every page load. Keep the user signed in until they explicitly log out.
+(async()=>{try{const current=await account.get();if(current?.$id){await boot();return}}catch(e){console.info('No active Home Hisab session; showing sign-in form.')}state.user=null;state.membership=null;$('#appView').classList.add('hidden');$('#authView').classList.remove('hidden');setAuth('login');})();
 // Require the family member's mobile + PIN at each fresh page load. A stored Appwrite session alone must not unlock family data.
 const state={user:null,page:'overview',authMode:'login',rows:{expenses:[],extra:[],income:[],folders:[],budgets:[],accounts:[],absences:[],payments:[],members:[],logs:[],purchases:[],finance:[],transactions:[],cards:[],loans:[],loanPayments:[]},familyName:'',membership:null,teamRoles:['owner'],lang:'hi'};
 const tables={expenses:'expenses',extra:'extra-expenses',income:'income',folders:'expense-folders',budgets:'budgets',accounts:'monthly-accounts',absences:'absences',payments:'payments',members:'family-members',logs:'activity-log',purchases:'account-purchases',finance:'finance-accounts',transactions:'finance-transactions',cards:'credit-cards',loans:'loan-accounts',loanPayments:'loan-payments'};
