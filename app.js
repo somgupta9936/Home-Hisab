@@ -1,7 +1,7 @@
 /* Home Hisab runtime loader — load as an external script to avoid inline-script CSP blocking. */
 (()=>{
  const script=document.createElement('script');
- script.src='app.runtime.js?v=20261225loanlabels2';
+ script.src='app.runtime.js?v=20261225persistentlogin1';
  script.async=false;
  script.onerror=()=>{
   const box=document.querySelector('#authMsg');
