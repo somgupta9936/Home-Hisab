@@ -92,7 +92,7 @@ function billPdf(accountId,snapshotId=''){
  popup.document.open();popup.document.write('<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>Home Hisab Bill</title><style>body{font-family:Arial,sans-serif;color:#172b27;padding:32px;max-width:850px;margin:auto}h1{margin:0;color:#17483e}.sub{color:#667;margin:6px 0 24px}.head{display:flex;justify-content:space-between;border-bottom:2px solid #17483e;padding-bottom:14px}.tag{font-size:12px;color:#667}table{width:100%;border-collapse:collapse;margin-top:24px}td{padding:12px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:600}.total{font-size:18px;background:#f1f6f4}.foot{margin-top:35px;color:#667;font-size:12px}@media print{body{padding:0}.noprint{display:none!important}}</style></head><body><div class="head"><div><h1>Home Hisab</h1><div class="sub">दूध और चारा बिल</div></div><div class="tag">बिल दिनांक: '+new Date().toLocaleDateString('hi-IN')+'</div></div><h2>'+esc(accountName)+'</h2><table>'+rows.map((r,i)=>'<tr class="'+(i===6||i===8?'total':'')+'"><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><div class="foot">यह बिल Home Hisab के दर्ज रिकॉर्ड के आधार पर तैयार किया गया है।<br>परिवार के रिकॉर्ड हेतु।</div><p class="noprint"><button onclick="window.print()">PDF सेव / प्रिंट करें</button></p><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>');popup.document.close();
 }
 
-async async function billWhatsApp(accountId,snapshotId=''){
+async function billWhatsApp(accountId,snapshotId=''){
  const a=state.rows.accounts.find(x=>x.$id===accountId);
  if(!a){toast('सप्लायर खाता नहीं मिला');return}
  const normalizeIndianMobile=value=>{
