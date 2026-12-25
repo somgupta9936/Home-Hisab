@@ -1,7 +1,7 @@
 /* Home Hisab runtime loader. */
 (async()=>{
  try{
-  const response=await fetch('app.runtime.js?v=20261225billpdf1');
+  const response=await fetch('app.runtime.js?v=20261225wa0');
   if(!response.ok) throw new Error('ऐप कोड डाउनलोड नहीं हुआ (HTTP '+response.status+')');
   const source=await response.text();
   const script=document.createElement('script');script.textContent=source;document.body.appendChild(script);
