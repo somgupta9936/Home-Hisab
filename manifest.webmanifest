@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Home Hisab — परिवार का हिसाब",
+  "short_name": "Home Hisab",
+  "description": "घर की आय, खर्च, बचत और परिवार का हिसाब एक जगह।",
+  "lang": "hi-IN",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7f5",
+  "theme_color": "#123c35",
+  "categories": ["finance", "utilities", "productivity"],
+  "icons": [
+    {"src": "/icons/home-hisab.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+    {"src": "/icons/home-hisab.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  ]
+}
