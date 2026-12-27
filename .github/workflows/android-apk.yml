@@ -42,7 +42,7 @@ jobs:
 
       - name: Build signed release APK and Play Store AAB
         env:
-          HOME_HISAB_KEYSTORE_FILE: app/home-hisab-release-key.jks
+          HOME_HISAB_KEYSTORE_FILE: ${{ github.workspace }}/android-app/app/home-hisab-release-key.jks
           HOME_HISAB_STORE_PASSWORD: ${{ secrets.HOME_HISAB_STORE_PASSWORD }}
           HOME_HISAB_KEY_ALIAS: ${{ secrets.HOME_HISAB_KEY_ALIAS }}
           HOME_HISAB_KEY_PASSWORD: ${{ secrets.HOME_HISAB_KEY_PASSWORD }}
