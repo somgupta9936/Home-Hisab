@@ -81,7 +81,25 @@ export default async ({ req, res, log, error }) => {
         queries: [Query.equal('membership_id', membership.$id), Query.equal('family_id', familyId), Query.limit(2)],
       });
       const secret = (secrets.rows || []).length === 1 ? secrets.rows[0] : null;
-      if (!secret || !verifyPin(pin, secret.pin_hash)) return responseError(res, 401, 'Mobile/PIN does not match this household.');
+      if (!secret || secret.user_id !== membership.user_id) return responseError(res, 401, 'Mobile/PIN does not match this household.');
+      const now = Date.now();
+      const lockedUntil = secret.pin_locked_until ? new Date(secret.pin_locked_until).getTime() : 0;
+      if (Number.isFinite(lockedUntil) && lockedUntil > now) {
+        return responseError(res, 429, 'Too many incorrect PIN attempts. Try again after 15 minutes.');
+      }
+      if (!verifyPin(pin, secret.pin_hash)) {
+        const failures = Number(secret.pin_failures || 0) + 1;
+        const lockUntil = failures >= 5 ? new Date(now + 15 * 60 * 1000).toISOString() : null;
+        await tables.updateRow({
+          databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id,
+          data: { pin_failures: lockUntil ? 0 : failures, pin_locked_until: lockUntil },
+        });
+        return responseError(res, 401, 'Mobile/PIN does not match this household.');
+      }
+      await tables.updateRow({
+        databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id,
+        data: { pin_failures: 0, pin_locked_until: null },
+      });
       const token = await users.createToken({ userId: membership.user_id, length: 32 });
       return res.json({ ok: true, userId: membership.user_id, tokenId: token.$id || token.id, secret: token.secret, familyId, name: membership.name || '' });
     }
@@ -207,34 +225,73 @@ export default async ({ req, res, log, error }) => {
       const email = `hh${phone}@login.homehisab.app`;
       const found = await users.list({ search: email });
       let user = (found.users || []).find(u => String(u.email || '').toLowerCase() === email);
-      const randomPassword = ID.unique() + ID.unique();
-      if (user) {
-        await users.updatePassword({ userId: user.$id, password: randomPassword });
-        await users.updateName({ userId: user.$id, name });
-      } else {
-        user = await users.create({ userId: ID.unique(), email, password: randomPassword, name });
+      const createdUser = !user;
+      if (!user) {
+        user = await users.create({ userId: ID.unique(), email, password: ID.unique() + ID.unique(), name });
       }
-      await teams.createMembership({ teamId: family.team_id, roles: [role], userId: user.$id });
       const newMembershipId = ID.unique();
-      await tables.createRow({
-        databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: newMembershipId,
-        data: {
-          family_id: familyId, team_id: family.team_id, user_id: user.$id,
-          phone, role, active: true, legacy_free: false,
-        },
-        permissions: [],
-      });
-      // PIN secrets are private and only the server Function can access this table.
-      await tables.createRow({
-        databaseId: DATABASE, tableId: 'member-login-secrets', rowId: ID.unique(),
-        data: {
-          family_id: familyId, membership_id: newMembershipId, user_id: user.$id,
-          phone, pin_hash: hashPin(pin), pin_failures: 0, pin_locked_until: null,
-        },
-        permissions: [],
-      });
+      const profileId = ID.unique();
+      const secretId = ID.unique();
+      let teamMembershipCreated = false;
+      let familyMembershipCreated = false;
+      let profileCreated = false;
+      let secretCreated = false;
+      try {
+        const existingTeamMembers = await teams.listMemberships({ teamId: family.team_id });
+        const alreadyInTeam = (existingTeamMembers.memberships || []).some(m => m.userId === user.$id);
+        if (!alreadyInTeam) {
+          await teams.createMembership({ teamId: family.team_id, roles: [role], userId: user.$id });
+          teamMembershipCreated = true;
+        }
+        await tables.createRow({
+          databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: newMembershipId,
+          data: {
+            family_id: familyId, team_id: family.team_id, user_id: user.$id,
+            phone, role, active: true, legacy_free: false,
+          },
+          permissions: [],
+        });
+        familyMembershipCreated = true;
+        await tables.createRow({
+          databaseId: DATABASE, tableId: 'family-members', rowId: profileId,
+          data: {
+            family_id: familyId, name, role,
+            can_edit: ['owner', 'admin', 'editor'].includes(role),
+            active: true, email, user_id: user.$id, phone,
+          },
+          permissions: [],
+        });
+        profileCreated = true;
+        // PIN secrets are private and only the server Function can access this table.
+        await tables.createRow({
+          databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secretId,
+          data: {
+            family_id: familyId, membership_id: newMembershipId, user_id: user.$id,
+            phone, pin_hash: hashPin(pin), pin_failures: 0, pin_locked_until: null,
+          },
+          permissions: [],
+        });
+        secretCreated = true;
+      } catch (cause) {
+        const rollbackErrors = [];
+        const rollback = async (condition, fn) => {
+          if (!condition) return;
+          try { await fn(); } catch (e) { rollbackErrors.push(String(e?.message || e)); }
+        };
+        await rollback(secretCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secretId }));
+        await rollback(profileCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: 'family-members', rowId: profileId }));
+        await rollback(familyMembershipCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: newMembershipId }));
+        await rollback(teamMembershipCreated, async () => {
+          const teamRows = await teams.listMemberships({ teamId: family.team_id });
+          const tm = (teamRows.memberships || []).find(m => m.userId === user.$id);
+          if (tm) await teams.deleteMembership({ teamId: family.team_id, membershipId: tm.$id });
+        });
+        await rollback(createdUser, () => users.delete({ userId: user.$id }));
+        log('Member invitation rollback: ' + JSON.stringify(rollbackErrors));
+        throw cause;
+      }
       return res.json({
-        ok: true, member: { membershipId: newMembershipId, userId: user.$id, name, phone, role },
+        ok: true, member: { membershipId: newMembershipId, profileId, userId: user.$id, name, phone, role },
       }, 201);
     }
 
