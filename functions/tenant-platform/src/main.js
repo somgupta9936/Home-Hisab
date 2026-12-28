@@ -1,5 +1,6 @@
 import { Client, ID, Users, Teams, TablesDB, Query, Account } from 'node-appwrite';
 import { hashPin, normalizePhone, verifyPin, evaluatePinAttempt } from './policy.js';
+import { commitPinAttempt } from './pin-attempt-store.js';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -120,13 +121,9 @@ export default async ({ req, res, log, error }) => {
       });
       const secret = (secrets.rows || []).length === 1 ? secrets.rows[0] : null;
       if (!secret || secret.user_id !== membership.user_id) return responseError(res, 401, 'Mobile/PIN does not match this household.');
-      const attempt = evaluatePinAttempt(secret, verifyPin(pin, secret.pin_hash));
-      if (attempt.data) {
-        await tables.updateRow({
-          databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id,
-          data: attempt.data,
-        });
-      }
+      const attempt = await commitPinAttempt({
+        tables, databaseId: DATABASE, secretId: secret.$id, pin,
+      });
       if (!attempt.allowed) {
         return responseError(res, attempt.status, attempt.locked
           ? 'Too many incorrect PIN attempts. Try again after 15 minutes.'
