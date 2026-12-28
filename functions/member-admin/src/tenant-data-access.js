@@ -86,3 +86,58 @@ export function buildFamilyReceiptFolder(context, objectId) {
   }
   return `families/${tenant.familyId}/receipts/${objectId}`;
 }
+
+
+/**
+ * Create a thin tenant repository around Appwrite TablesDB adapters.
+ * The supplied context must be produced by the trusted server authorizer.
+ */
+export function createTenantRepository({ databaseId, tablesDb, query, permissionAdapters }) {
+  if (!databaseId || !tablesDb ||
+      typeof tablesDb.listRows !== 'function' ||
+      typeof tablesDb.createRow !== 'function' ||
+      typeof tablesDb.getRow !== 'function' ||
+      typeof tablesDb.updateRow !== 'function' ||
+      typeof tablesDb.deleteRow !== 'function' ||
+      typeof query?.equal !== 'function') {
+    throw new TypeError('Database, TablesDB and Query adapters are required.');
+  }
+
+  return Object.freeze({
+    async list(tableId, queries, context) {
+      const tenant = requireTenantContext(context);
+      const scopedQueries = buildFamilyScopedQueries(queries, tenant, query.equal);
+      const result = await tablesDb.listRows({
+        databaseId, tableId, queries: scopedQueries,
+      });
+      const rows = result?.rows || [];
+      // Treat any cross-tenant row returned by the backend as a hard integrity failure.
+      rows.forEach(row => assertRowFamily(row, tenant));
+      return rows;
+    },
+
+    async create(tableId, rowId, data, context) {
+      const tenant = requireTenantContext(context);
+      const row = scopeRowForCreate(data, tenant);
+      const permissions = buildFamilyTeamPermissions(tenant.teamId, permissionAdapters);
+      return tablesDb.createRow({
+        databaseId, tableId, rowId, data: row, permissions,
+      });
+    },
+
+    async update(tableId, rowId, data, context) {
+      const tenant = requireTenantContext(context);
+      const existing = await tablesDb.getRow({ databaseId, tableId, rowId });
+      assertRowFamily(existing, tenant);
+      const safeData = scopeRowForUpdate(data, tenant);
+      return tablesDb.updateRow({ databaseId, tableId, rowId, data: safeData });
+    },
+
+    async remove(tableId, rowId, context) {
+      const tenant = requireTenantContext(context);
+      const existing = await tablesDb.getRow({ databaseId, tableId, rowId });
+      assertRowFamily(existing, tenant);
+      return tablesDb.deleteRow({ databaseId, tableId, rowId });
+    },
+  });
+}
