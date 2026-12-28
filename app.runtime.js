@@ -6,13 +6,10 @@ const RECEIPTS='home-hisab-receipts';
 const FAMILY_TEAM='home-hisab-family';
 const {Client,Account,Teams,TablesDB,Storage,Functions,ID,Query,Permission,Role}=window.Appwrite||{};
 if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySelector('#authMsg').textContent='Appwrite SDK लोड नहीं हुआ। पेज Refresh करें या इंटरनेट कनेक्शन जाँचें।';throw new Error('Appwrite Web SDK failed to load');}
-// Editors can create/read/update household records; viewers can read; only admins receive delete permission.
+// Use team-scoped read/update permissions so both editors and admins satisfy Appwrite's role check.
 const familyRowPerms=()=>[
-  Permission.read(Role.team(FAMILY_TEAM,'admin')),
-  Permission.update(Role.team(FAMILY_TEAM,'admin')),
-  Permission.read(Role.team(FAMILY_TEAM,'editor')),
-  Permission.update(Role.team(FAMILY_TEAM,'editor')),
-  Permission.read(Role.team(FAMILY_TEAM,'viewer')),
+  Permission.read(Role.team(FAMILY_TEAM)),
+  Permission.update(Role.team(FAMILY_TEAM)),
   ...(canAdmin()?[Permission.delete(Role.team(FAMILY_TEAM,'admin'))]:[])
 ];
 const rowPerms=()=>familyRowPerms();
