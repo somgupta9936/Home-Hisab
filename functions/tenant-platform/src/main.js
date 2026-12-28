@@ -1,4 +1,4 @@
-import { Client, ID, Users, Teams, TablesDB, Query } from 'node-appwrite';
+import { Client, ID, Users, Teams, TablesDB, Query, Account } from 'node-appwrite';
 import { hashPin, normalizePhone, verifyPin, evaluatePinAttempt } from './policy.js';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
@@ -15,19 +15,32 @@ function responseError(res, status, message) {
   return res.json({ ok: false, message }, status);
 }
 
-function callerUserId(req) {
+function requestHeader(req, name) {
   const headers = req.headers || {};
-  return String(headers['x-appwrite-user-id'] || headers['X-Appwrite-User-Id'] || '');
+  const key = Object.keys(headers).find(item => item.toLowerCase() === name.toLowerCase());
+  return key ? String(headers[key] || '') : '';
 }
 
-function makeClient(req) {
-  const headers = req.headers || {};
-  const key = headers['x-appwrite-key'] || headers['X-Appwrite-Key'];
+function makePrivilegedClient(req) {
+  const key = requestHeader(req, 'x-appwrite-key');
   if (!key) throw new Error('Appwrite execution key missing.');
   return new Client()
     .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(key);
+}
+
+async function authenticateUser(req) {
+  const jwt = requestHeader(req, 'x-appwrite-user-jwt');
+  if (!jwt) return null;
+  const client = new Client()
+    .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT)
+    .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
+    .setJWT(jwt);
+  // Appwrite validates signature, expiry and session revocation on this request.
+  const account = new Account(client);
+  const user = await account.get();
+  return user && user.$id ? user.$id : null;
 }
 
 async function listMemberships(tables, userId, familyId = null) {
@@ -73,8 +86,16 @@ export default async ({ req, res, log, error }) => {
     if (req.method !== 'POST') return responseError(res, 405, 'Method not allowed.');
     const body = req.bodyJson || {};
     const action = String(body.action || '');
-    const userId = callerUserId(req);
-    const client = makeClient(req);
+    // Never trust a caller-supplied user-id header. Resolve identity from a
+    // session JWT validated by Appwrite; keep the function key for privileged
+    // server operations only after the caller identity is established.
+    let userId = null;
+    if (action !== 'login') {
+      try { userId = await authenticateUser(req); }
+      catch { return responseError(res, 401, 'Valid Appwrite session required.'); }
+      if (!userId) return responseError(res, 401, 'Valid Appwrite session required.');
+    }
+    const client = makePrivilegedClient(req);
     const users = new Users(client);
     const teams = new Teams(client);
     const tables = new TablesDB(client);
