@@ -57,3 +57,11 @@ Updated: 2026-12-28
 - Verified staging schema inventory: all 20 expected tables exist; all 16 household tables have required `family_id`; platform tables and secret bindings are present; all created indexes report `available`.
 - Created private staging receipt bucket `home-hisab-receipts` with per-file security, encryption, antivirus, metadata stripping, and image/PDF extension allowlist.
 - Staging currently contains schema and empty storage only; no household records, Auth users, Teams, or Functions have been created yet.
+
+
+## 2026-12-28 tenant runtime building blocks
+- Added `tenant-data-access.js`: verified-context requirement, family-filtered list query builder, server-stamped create rows, family-immutable updates, fetched-row ownership assertions, Team-only row permissions, family-namespaced receipt paths, and a thin TablesDB repository adapter.
+- Added `tenant-family-service.js`: server-side household bootstrap orchestration. New households are always Free and not grandfathered; owner membership is linked to a newly generated family Team. Partial provisioning triggers compensating rollback.
+- Expanded policy tests for list filtering, create/update tenant stamping, cross-family read/update/delete rejection, Team-only permission construction, receipt path namespacing, new household bootstrap, and rollback.
+- GitHub Actions confirmed success for the helper and bootstrap commits. The newest repository-adapter test run is queued/in progress and must be checked before claiming the entire latest test set is green.
+- Runtime integration is still pending: current `app.runtime.js` contains direct TablesDB operations (3 list, 14 create, 19 update, 8 delete calls) and hard-coded production project/team constants. Do not simply replace constants; all these operations, login, backup/restore, and receipt handling need a verified tenant context. No production runtime or deployment has been changed.
