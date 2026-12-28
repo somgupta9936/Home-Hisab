@@ -1,5 +1,5 @@
 import { Client, ID, Users, Teams, TablesDB, Query } from 'node-appwrite';
-import { hashPin, normalizePhone, verifyPin } from './policy.js';
+import { hashPin, normalizePhone, verifyPin, evaluatePinAttempt } from './policy.js';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -82,26 +82,31 @@ export default async ({ req, res, log, error }) => {
       });
       const secret = (secrets.rows || []).length === 1 ? secrets.rows[0] : null;
       if (!secret || secret.user_id !== membership.user_id) return responseError(res, 401, 'Mobile/PIN does not match this household.');
-      const now = Date.now();
-      const lockedUntil = secret.pin_locked_until ? new Date(secret.pin_locked_until).getTime() : 0;
-      if (Number.isFinite(lockedUntil) && lockedUntil > now) {
-        return responseError(res, 429, 'Too many incorrect PIN attempts. Try again after 15 minutes.');
-      }
-      if (!verifyPin(pin, secret.pin_hash)) {
-        const failures = Number(secret.pin_failures || 0) + 1;
-        const lockUntil = failures >= 5 ? new Date(now + 15 * 60 * 1000).toISOString() : null;
+      const attempt = evaluatePinAttempt(secret, verifyPin(pin, secret.pin_hash));
+      if (attempt.data) {
         await tables.updateRow({
           databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id,
-          data: { pin_failures: lockUntil ? 0 : failures, pin_locked_until: lockUntil },
+          data: attempt.data,
         });
-        return responseError(res, 401, 'Mobile/PIN does not match this household.');
       }
-      await tables.updateRow({
-        databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id,
-        data: { pin_failures: 0, pin_locked_until: null },
+      if (!attempt.allowed) {
+        return responseError(res, attempt.status, attempt.locked
+          ? 'Too many incorrect PIN attempts. Try again after 15 minutes.'
+          : 'Mobile/PIN does not match this household.');
+      }
+      const profiles = await tables.listRows({
+        databaseId: DATABASE, tableId: 'family-members',
+        queries: [
+          Query.equal('family_id', familyId),
+          Query.equal('user_id', membership.user_id),
+          Query.equal('active', true),
+          Query.limit(2),
+        ],
       });
+      const profile = (profiles.rows || []).length === 1 ? profiles.rows[0] : null;
+      if (!profile) return responseError(res, 401, 'Member profile is not active in this household.');
       const token = await users.createToken({ userId: membership.user_id, length: 32 });
-      return res.json({ ok: true, userId: membership.user_id, tokenId: token.$id || token.id, secret: token.secret, familyId, name: membership.name || '' });
+      return res.json({ ok: true, userId: membership.user_id, tokenId: token.$id || token.id, secret: token.secret, familyId, name: profile.name || '' });
     }
 
     if (!userId) return responseError(res, 401, 'Valid Appwrite login required.');
