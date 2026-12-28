@@ -354,19 +354,22 @@ test('fetched rows must match the authorized family before use', () => {
   assert.throws(() => assertRowFamily(null, tenantA), /cross-family/i);
 });
 
-test('file and row permissions are limited to the household Team', () => {
+test('household permissions make viewers read-only and restrict deletion to admins/owners', () => {
   const calls = [];
   const adapters = {
-    teamRole: id => ({ team: id }),
-    read: role => (calls.push(['read', role]), 'read:team'),
-    create: role => (calls.push(['create', role]), 'create:team'),
-    update: role => (calls.push(['update', role]), 'update:team'),
-    delete: role => (calls.push(['delete', role]), 'delete:team'),
+    teamRole: (id, role) => ({ team: id, role: role || null }),
+    read: role => (calls.push(['read', role]), 'read:' + (role.role || 'all')),
+    create: role => (calls.push(['create', role]), 'create:' + role.role),
+    update: role => (calls.push(['update', role]), 'update:' + role.role),
+    delete: role => (calls.push(['delete', role]), 'delete:' + role.role),
   };
   assert.deepEqual(buildFamilyTeamPermissions('team-a', adapters), [
-    'read:team', 'create:team', 'update:team', 'delete:team',
+    'read:all',
+    'create:owner', 'create:admin', 'create:editor',
+    'update:owner', 'update:admin', 'update:editor',
+    'delete:owner', 'delete:admin',
   ]);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 9);
   assert.ok(calls.every(([, role]) => role.team === 'team-a'));
   assert.throws(() => buildFamilyTeamPermissions('', adapters), /team/i);
 });
