@@ -91,3 +91,19 @@ export function resolveMembershipForPhone(memberships, phone, familyId) {
   );
   return matches.length === 1 ? matches[0] : null;
 }
+
+
+/**
+ * Select the PIN secret only when it is explicitly bound to the resolved
+ * family membership. Legacy phone-only secret rows are intentionally not
+ * accepted by this tenant-aware path.
+ */
+export function resolveMembershipLoginSecret(secretRows, membership) {
+  if (!membership?.$id || !membership?.family_id || !Array.isArray(secretRows)) return null;
+  const matches = secretRows.filter(row =>
+    row &&
+    row.membership_id === membership.$id &&
+    row.family_id === membership.family_id
+  );
+  return matches.length === 1 && matches[0].pin_hash ? matches[0] : null;
+}
