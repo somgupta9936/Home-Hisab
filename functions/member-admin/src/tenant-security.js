@@ -81,11 +81,11 @@ export function createTenantAuthorizer({ listMembershipsForUser, getFamilyById }
  * still verify the PIN against the secret bound to this membership.
  */
 export function resolveMembershipForPhone(memberships, phone, familyId) {
-  const normalized = String(phone || '').replace(/\\D/g, '').slice(-10);
-  if (!/^\\d{10}$/.test(normalized) || !familyId || !Array.isArray(memberships)) return null;
+  const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^\d{10}$/.test(normalized) || !familyId || !Array.isArray(memberships)) return null;
   const matches = memberships.filter(row =>
     row &&
-    String(row.phone || '').replace(/\\D/g, '').slice(-10) === normalized &&
+    String(row.phone || '').replace(/\D/g, '').slice(-10) === normalized &&
     row.family_id === familyId &&
     row.active !== false
   );
