@@ -6,14 +6,11 @@ const RECEIPTS='home-hisab-receipts';
 const FAMILY_TEAM='home-hisab-family';
 const {Client,Account,Teams,TablesDB,Storage,Functions,ID,Query,Permission,Role}=window.Appwrite||{};
 if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySelector('#authMsg').textContent='Appwrite SDK लोड नहीं हुआ। पेज Refresh करें या इंटरनेट कनेक्शन जाँचें।';throw new Error('Appwrite Web SDK failed to load');}
-// All family members must be able to read and update shared household rows.
-// Each creator gets delete permission only for their own row; editors never grant owner-only roles.
+// Shared rows are readable by all family members; only editors and owners can change them.
 const familyRowPerms=()=>[
-  // Shared family rows are readable and editable by every confirmed editor.
-  // The tables do not grant delete at table level, so do not attach a
-  // row-level delete permission to createRow/updateRow requests.
-  Permission.read(Role.team(FAMILY_TEAM,'editor')),
-  Permission.update(Role.team(FAMILY_TEAM,'editor'))
+  Permission.read(Role.team(FAMILY_TEAM)),
+  Permission.update(Role.team(FAMILY_TEAM,'editor')),
+  Permission.update(Role.team(FAMILY_TEAM,'owner'))
 ];
 const rowPerms=()=>familyRowPerms();
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
