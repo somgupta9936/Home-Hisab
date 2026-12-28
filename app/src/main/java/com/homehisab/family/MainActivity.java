@@ -11,14 +11,15 @@ import android.widget.ProgressBar;
 import android.graphics.Color;
 
 public class MainActivity extends Activity {
-    private static final String HOME_URL = "https://6b325f10a96a7623ea5d.appwrite.network/";
+    // Verified live Home Hisab application endpoint (Cloudflare Worker).
+    private static final String HOME_URL = "https://home-hisab-family-live.somgupta729.workers.dev/";
     private WebView webView;
     private ProgressBar progress;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.rgb(15, 23, 42));
-        getWindow().setNavigationBarColor(Color.rgb(15, 23, 42));
+        getWindow().setStatusBarColor(Color.rgb(18, 60, 53));
+        getWindow().setNavigationBarColor(Color.rgb(18, 60, 53));
         FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
