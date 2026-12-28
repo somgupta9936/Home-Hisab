@@ -185,3 +185,41 @@ test('legacy migration planner rejects duplicate row IDs and foreign family rows
     ...base, rowsByTable: { expenses: [{ $id: 'x', family_id: 'other' }] },
   }), /another family/i);
 });
+
+
+import {
+  PLATFORM_TABLES,
+  HOUSEHOLD_TABLES,
+  FUNCTION_ONLY_TABLES,
+  validateTenantSchemaManifest,
+} from '../functions/member-admin/src/tenant-schema.js';
+
+test('tenant schema manifest covers all 16 household-owned tables', () => {
+  assert.equal(HOUSEHOLD_TABLES.length, 16);
+  assert.equal(new Set(HOUSEHOLD_TABLES).size, 16);
+  assert.ok(PLATFORM_TABLES.includes('families'));
+  assert.ok(PLATFORM_TABLES.includes('family-memberships'));
+  assert.ok(FUNCTION_ONLY_TABLES.includes('member-login-secrets'));
+});
+
+test('schema validator reports missing tables and family_id attributes', () => {
+  const result = validateTenantSchemaManifest({
+    existingTables: ['expenses', 'family-members', 'member-login-secrets'],
+    attributesByTable: {
+      expenses: ['$id', 'amount'],
+      'family-members': ['$id', 'family_id'],
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.missingPlatformTables.includes('families'));
+  assert.ok(result.missingHouseholdTables.includes('income'));
+  assert.ok(result.missingFamilyAttributes.some(x => x.table === 'expenses' && x.attribute === 'family_id'));
+});
+
+test('schema validator passes only when all platform and household tables are present and scoped', () => {
+  const existingTables = [...PLATFORM_TABLES, ...HOUSEHOLD_TABLES, ...FUNCTION_ONLY_TABLES];
+  const attributesByTable = Object.fromEntries(HOUSEHOLD_TABLES.map(table => [table, ['$id', 'family_id']]));
+  const result = validateTenantSchemaManifest({ existingTables, attributesByTable });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.missingFamilyAttributes, []);
+});
