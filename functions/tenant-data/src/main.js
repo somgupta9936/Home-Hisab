@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
 const MEMBERSHIPS = 'family-memberships';
+const TENANT_TRANSACTIONS = 'tenant-transactions';
 const READ_TABLES = new Set([
   'family-members', 'expenses', 'monthly-accounts', 'absences', 'payments',
   'extra-expenses', 'expense-folders', 'income', 'budgets', 'activity-log',
@@ -87,6 +88,23 @@ function assertTable(tableId, allowlist) {
   if (!allowlist.has(tableId)) throw new Error('Table is not available through this API.');
 }
 
+async function requireTenantTransaction(tables, transactionId, context) {
+  if (!transactionId) return null;
+  const result = await tables.listRows({
+    databaseId: DATABASE,
+    tableId: TENANT_TRANSACTIONS,
+    queries: [
+      Query.equal('transaction_id', transactionId),
+      Query.equal('family_id', context.familyId),
+      Query.equal('user_id', context.userId),
+      Query.limit(2),
+    ],
+  });
+  const rows = result.rows || [];
+  if (rows.length !== 1) throw new Error('Transaction is not owned by this household session.');
+  return rows[0];
+}
+
 function familyPermissions(teamId) {
   return [
     Permission.read(Role.team(teamId)),
@@ -112,6 +130,42 @@ export default async ({ req, res, error }) => {
     const tables = new TablesDB(client);
     const context = await tenantContext(tables, userId, familyId);
 
+    if (action === 'createTransaction') {
+      const ttl = Math.min(300, Math.max(30, Number(body.ttl) || 60));
+      const transaction = await tables.createTransaction({ ttl });
+      try {
+        await tables.createRow({
+          databaseId: DATABASE,
+          tableId: TENANT_TRANSACTIONS,
+          rowId: transaction.$id,
+          data: {
+            family_id: familyId, user_id: userId,
+            transaction_id: transaction.$id, created_at: new Date().toISOString(),
+          },
+        });
+      } catch (registryError) {
+        try { await tables.updateTransaction({ transactionId: transaction.$id, rollback: true }); } catch {}
+        throw registryError;
+      }
+      return res.json({ ok: true, transaction });
+    }
+
+    if (action === 'updateTransaction') {
+      const transactionId = String(body.transactionId || '');
+      const registry = await requireTenantTransaction(tables, transactionId, context);
+      if (!registry || (body.commit !== true && body.rollback !== true) ||
+          (body.commit === true && body.rollback === true)) {
+        return jsonError(res, 400, 'A valid household transaction and exactly one finalization action are required.');
+      }
+      const result = await tables.updateTransaction({
+        transactionId, commit: body.commit === true, rollback: body.rollback === true,
+      });
+      await tables.deleteRow({
+        databaseId: DATABASE, tableId: TENANT_TRANSACTIONS, rowId: registry.$id,
+      });
+      return res.json({ ok: true, transaction: result });
+    }
+
     if (action === 'list') {
       assertTable(tableId, READ_TABLES);
       const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
@@ -121,7 +175,9 @@ export default async ({ req, res, error }) => {
         Query.orderDesc('$createdAt'),
       ];
       if (body.cursor) queries.push(Query.cursorAfter(String(body.cursor)));
-      const result = await tables.listRows({ databaseId: DATABASE, tableId, queries });
+      const transactionId = body.transactionId ? String(body.transactionId) : undefined;
+      if (transactionId) await requireTenantTransaction(tables, transactionId, context);
+      const result = await tables.listRows({ databaseId: DATABASE, tableId, queries, ...(transactionId ? { transactionId } : {}) });
       const rows = result.rows || [];
       if (rows.some(row => row.family_id !== familyId)) {
         throw new Error('Cross-household data returned; request stopped.');
@@ -143,10 +199,13 @@ export default async ({ req, res, error }) => {
         return jsonError(res, 403, 'Cross-household row creation denied.');
       }
       const row = { ...data, family_id: familyId };
+      const transactionId = body.transactionId ? String(body.transactionId) : undefined;
+      if (transactionId) await requireTenantTransaction(tables, transactionId, context);
       const created = await tables.createRow({
         databaseId: DATABASE, tableId,
         rowId: String(body.rowId || randomUUID()),
         data: row, permissions: familyPermissions(context.teamId),
+        ...(transactionId ? { transactionId } : {}),
       });
       if (created.family_id !== familyId) throw new Error('Created row tenant verification failed.');
       return res.json({ ok: true, row: created });
@@ -163,11 +222,14 @@ export default async ({ req, res, error }) => {
       if (data.family_id && data.family_id !== familyId) {
         return jsonError(res, 403, 'Cross-household row update denied.');
       }
-      const existing = await tables.getRow({ databaseId: DATABASE, tableId, rowId });
+      const transactionId = body.transactionId ? String(body.transactionId) : undefined;
+      if (transactionId) await requireTenantTransaction(tables, transactionId, context);
+      const existing = await tables.getRow({ databaseId: DATABASE, tableId, rowId, ...(transactionId ? { transactionId } : {}) });
       if (existing.family_id !== familyId) return jsonError(res, 404, 'Record not found.');
       const { family_id: _ignored, ...safeData } = data;
       const updated = await tables.updateRow({
         databaseId: DATABASE, tableId, rowId, data: safeData,
+        ...(transactionId ? { transactionId } : {}),
       });
       if (updated.family_id !== familyId) throw new Error('Updated row tenant verification failed.');
       return res.json({ ok: true, row: updated });
@@ -178,9 +240,11 @@ export default async ({ req, res, error }) => {
       requireRole(context, ['owner', 'admin']);
       const rowId = String(body.rowId || '');
       if (!rowId) return jsonError(res, 400, 'Row ID is required.');
-      const existing = await tables.getRow({ databaseId: DATABASE, tableId, rowId });
+      const transactionId = body.transactionId ? String(body.transactionId) : undefined;
+      if (transactionId) await requireTenantTransaction(tables, transactionId, context);
+      const existing = await tables.getRow({ databaseId: DATABASE, tableId, rowId, ...(transactionId ? { transactionId } : {}) });
       if (existing.family_id !== familyId) return jsonError(res, 404, 'Record not found.');
-      await tables.deleteRow({ databaseId: DATABASE, tableId, rowId });
+      await tables.deleteRow({ databaseId: DATABASE, tableId, rowId, ...(transactionId ? { transactionId } : {}) });
       return res.json({ ok: true, deleted: true });
     }
 
