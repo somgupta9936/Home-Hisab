@@ -1,5 +1,5 @@
 import { Client, ID, Users, Teams, TablesDB, Query } from 'node-appwrite';
-import { randomBytes, scryptSync } from 'node:crypto';
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -14,6 +14,16 @@ const HOUSEHOLD_TABLES = [
 function hashPin(pin) {
   const salt = randomBytes(16);
   return `${salt.toString('hex')}:${scryptSync(String(pin), salt, 64).toString('hex')}`;
+}
+
+function verifyPin(pin, stored) {
+  try {
+    const [saltHex, hashHex] = String(stored || '').split(':');
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(hashHex, 'hex');
+    if (salt.length !== 16 || expected.length !== 64) return false;
+    return timingSafeEqual(scryptSync(String(pin), salt, 64), expected);
+  } catch { return false; }
 }
 
 function responseError(res, status, message) {
@@ -62,12 +72,36 @@ export default async ({ req, res, log, error }) => {
     const body = req.bodyJson || {};
     const action = String(body.action || '');
     const userId = callerUserId(req);
-    if (!userId) return responseError(res, 401, 'Valid Appwrite login required.');
-
     const client = makeClient(req);
     const users = new Users(client);
     const teams = new Teams(client);
     const tables = new TablesDB(client);
+
+    if (action === 'login') {
+      const familyId = String(body.familyId || '');
+      const phone = String(body.phone || '').replace(/\\D/g, '').slice(-10);
+      const pin = String(body.pin || '');
+      if (!familyId || !/^\\d{10}$/.test(phone) || !/^\\d{4}$/.test(pin)) {
+        return responseError(res, 400, 'Household, 10-digit mobile and 4-digit PIN are required.');
+      }
+      const family = await tables.getRow({ databaseId: DATABASE, tableId: FAMILIES, rowId: familyId });
+      const matches = await tables.listRows({
+        databaseId: DATABASE, tableId: MEMBERSHIPS,
+        queries: [Query.equal('family_id', familyId), Query.equal('phone', phone), Query.equal('active', true), Query.limit(2)],
+      });
+      const membership = (matches.rows || []).length === 1 ? matches.rows[0] : null;
+      if (!membership || membership.team_id !== family.team_id) return responseError(res, 401, 'Mobile/PIN does not match this household.');
+      const secrets = await tables.listRows({
+        databaseId: DATABASE, tableId: 'member-login-secrets',
+        queries: [Query.equal('membership_id', membership.$id), Query.equal('family_id', familyId), Query.limit(2)],
+      });
+      const secret = (secrets.rows || []).length === 1 ? secrets.rows[0] : null;
+      if (!secret || !verifyPin(pin, secret.pin_hash)) return responseError(res, 401, 'Mobile/PIN does not match this household.');
+      const token = await users.createToken({ userId: membership.user_id, length: 32 });
+      return res.json({ ok: true, userId: membership.user_id, tokenId: token.$id || token.id, secret: token.secret, familyId, name: membership.name || '' });
+    }
+
+    if (!userId) return responseError(res, 401, 'Valid Appwrite login required.');
 
     if (action === 'myHouseholds') {
       const memberships = await listMemberships(tables, userId);
