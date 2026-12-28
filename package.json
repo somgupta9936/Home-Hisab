@@ -1,0 +1,8 @@
+{
+  "name": "home-hisab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:tenant": "node --test tests/multitenant-policy.test.mjs"
+  }
+}
