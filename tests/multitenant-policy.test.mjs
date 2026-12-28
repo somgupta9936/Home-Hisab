@@ -57,6 +57,7 @@ import {
   canManageFamilyMember,
   isGrandfatheredFree,
   assertFamilyScope,
+  createTenantAuthorizer,
 } from '../functions/member-admin/src/tenant-security.js';
 
 test('server membership resolver requires an exact active user-family match', () => {
@@ -98,4 +99,37 @@ test('family scope assertion rejects cross-family and missing memberships', () =
   assert.throws(() => assertFamilyScope(null, 'fa'), /membership required/i);
   assert.throws(() => assertFamilyScope({ family_id: 'fa', active: true }, 'fb'), /access denied/i);
   assert.equal(assertFamilyScope({ family_id: 'fa', active: true }, 'fa').family_id, 'fa');
+});
+
+
+test('server authorizer binds membership to the family Team from trusted records', async () => {
+  const authorize = createTenantAuthorizer({
+    listMembershipsForUser: async userId => userId === 'u1'
+      ? [{ user_id: 'u1', family_id: 'fa', team_id: 'team-a', role: 'owner', active: true, legacy_free: true }]
+      : [],
+    getFamilyById: async familyId => familyId === 'fa'
+      ? { $id: 'fa', team_id: 'team-a', owner_user_id: 'u1', grandfathered_free: true }
+      : null,
+  });
+  const context = await authorize('u1', 'fa');
+  assert.equal(context.familyId, 'fa');
+  assert.equal(context.teamId, 'team-a');
+  assert.equal(context.role, 'owner');
+  assert.equal(context.grandfatheredFree, true);
+  await assert.rejects(() => authorize('u1', 'fb'), /access denied/i);
+  await assert.rejects(() => authorize('u2', 'fa'), /access denied/i);
+});
+
+test('server authorizer rejects a membership whose Team disagrees with family record', async () => {
+  const authorize = createTenantAuthorizer({
+    listMembershipsForUser: async () => [
+      { user_id: 'u1', family_id: 'fa', team_id: 'wrong-team', role: 'owner', active: true },
+    ],
+    getFamilyById: async () => ({ $id: 'fa', team_id: 'team-a', owner_user_id: 'u1' }),
+  });
+  await assert.rejects(() => authorize('u1', 'fa'), /integrity check failed/i);
+});
+
+test('server authorizer fails closed when trusted adapters are missing', () => {
+  assert.throws(() => createTenantAuthorizer({}), /adapters are required/i);
 });
