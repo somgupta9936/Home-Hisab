@@ -40,3 +40,15 @@ Updated: 2026-12-28
 - Fixed an escaped-regex defect found by CI in phone normalization; the failing test exposed that formatted phone numbers were not being normalized as intended.
 
 - Expanded the schema gate beyond table existence: it now checks required columns for `families`, `family-memberships`, `platform-admins`, and membership-bound `member-login-secrets`, including `membership_id` and `family_id`. Added a regression test for missing secret bindings.
+
+
+## 2026-12-28 staging environment provisioned
+- Connected both Appwrite OAuth accounts in ChatGPT: Production account `somgupta729@gmail.com` and separate Staging account `somgupta9936@gmail.com`.
+- Created the isolated Appwrite project `Home Hisab Staging` (`6b3209c2000c4fc7c4ec`) in the new account; Production project `home-hisab-2026` was not modified.
+- Created staging TablesDB database `home-hisab-db` (`Home Hisab Multi Tenant`).
+- Created the 3 private platform tables: `families`, `family-memberships`, and `platform-admins`.
+- Recreated all 16 household-owned tables with a required `family_id` column and private table permissions; created the private `member-login-secrets` table with `family_id` and `membership_id` bindings.
+- Added family_id lookup indexes to all 16 household tables, family/user membership uniqueness, platform-admin uniqueness, and tenant-bound PIN-secret uniqueness indexes.
+- Staging schema currently contains 20 tables and no household/customer rows, users, teams, functions, or storage buckets. Indexes were submitted and must be checked for final `available` status.
+- Runtime code is still not wired to this staging schema. No production app code, data, Appwrite permissions, or Cloudflare deployment has been changed.
+- Next: verify every index is available; create staging receipt bucket and tenant-aware member-admin Function; implement tenant-scoped browser data access and two-household isolation tests before any production migration.
