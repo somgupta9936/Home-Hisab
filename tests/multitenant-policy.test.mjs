@@ -49,3 +49,53 @@ test('inactive members lose household access', () => {
 test('missing membership fails closed', () => {
   assert.equal(canAccessFamily(null, 'family-a'), false);
 });
+
+
+// Exercise the same fail-closed authorization primitives intended for the server function.
+import {
+  resolveActiveMembership,
+  canManageFamilyMember,
+  isGrandfatheredFree,
+  assertFamilyScope,
+} from '../functions/member-admin/src/tenant-security.js';
+
+test('server membership resolver requires an exact active user-family match', () => {
+  const memberships = [
+    { user_id: 'u1', family_id: 'fa', role: 'owner', active: true },
+    { user_id: 'u2', family_id: 'fb', role: 'owner', active: true },
+  ];
+  assert.equal(resolveActiveMembership(memberships, 'u1', 'fa')?.role, 'owner');
+  assert.equal(resolveActiveMembership(memberships, 'u1', 'fb'), null);
+  assert.equal(resolveActiveMembership(memberships, 'u3', 'fa'), null);
+});
+
+test('duplicate or inactive membership records fail closed', () => {
+  const row = { user_id: 'u1', family_id: 'fa', role: 'owner', active: true };
+  assert.equal(resolveActiveMembership([row, row], 'u1', 'fa'), null);
+  assert.equal(resolveActiveMembership([{ ...row, active: false }], 'u1', 'fa'), null);
+});
+
+test('member administration is limited to active owner/admin in same family', () => {
+  const owner = { family_id: 'fa', role: 'owner', active: true };
+  const admin = { family_id: 'fa', role: 'admin', active: true };
+  const editor = { family_id: 'fa', role: 'editor', active: true };
+  const other = { family_id: 'fb', role: 'admin', active: true };
+  const target = { family_id: 'fa', role: 'viewer', active: true };
+  assert.equal(canManageFamilyMember(owner, target), true);
+  assert.equal(canManageFamilyMember(admin, target), true);
+  assert.equal(canManageFamilyMember(editor, target), false);
+  assert.equal(canManageFamilyMember(other, target), false);
+  assert.equal(canManageFamilyMember({ ...owner, active: false }, target), false);
+});
+
+test('legacy Free access is independent of paid-plan status', () => {
+  assert.equal(isGrandfatheredFree({ grandfathered_free: true, plan: 'premium' }, null), true);
+  assert.equal(isGrandfatheredFree({ grandfathered_free: false }, { legacy_free: true }), true);
+  assert.equal(isGrandfatheredFree({ grandfathered_free: false }, { legacy_free: false }), false);
+});
+
+test('family scope assertion rejects cross-family and missing memberships', () => {
+  assert.throws(() => assertFamilyScope(null, 'fa'), /membership required/i);
+  assert.throws(() => assertFamilyScope({ family_id: 'fa', active: true }, 'fb'), /access denied/i);
+  assert.equal(assertFamilyScope({ family_id: 'fa', active: true }, 'fa').family_id, 'fa');
+});
