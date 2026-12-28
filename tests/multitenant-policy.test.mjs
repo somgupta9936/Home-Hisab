@@ -58,6 +58,7 @@ import {
   isGrandfatheredFree,
   assertFamilyScope,
   createTenantAuthorizer,
+  resolveMembershipForPhone,
 } from '../functions/member-admin/src/tenant-security.js';
 
 test('server membership resolver requires an exact active user-family match', () => {
@@ -241,4 +242,22 @@ test('legacy migration requires an explicit active owner mapping', () => {
   }), /active household member/i);
   const plan = buildLegacyMigrationPlan({ ...common, legacyOwnerUserId: 'u1' });
   assert.equal(plan.family.owner_user_id, 'u1');
+});
+
+
+test('phone login membership resolution is restricted to the selected family', () => {
+  const rows = [
+    { user_id: 'u1', phone: '+91 98765-43210', family_id: 'fa', active: true },
+    { user_id: 'u2', phone: '9876543210', family_id: 'fb', active: true },
+  ];
+  assert.equal(resolveMembershipForPhone(rows, '9876543210', 'fa')?.user_id, 'u1');
+  assert.equal(resolveMembershipForPhone(rows, '9876543210', 'fb')?.user_id, 'u2');
+  assert.equal(resolveMembershipForPhone(rows, '9876543210', 'fc'), null);
+});
+
+test('phone login rejects duplicate or inactive membership matches', () => {
+  const row = { user_id: 'u1', phone: '9876543210', family_id: 'fa', active: true };
+  assert.equal(resolveMembershipForPhone([row, { ...row, user_id: 'u2' }], '9876543210', 'fa'), null);
+  assert.equal(resolveMembershipForPhone([{ ...row, active: false }], '9876543210', 'fa'), null);
+  assert.equal(resolveMembershipForPhone([row], '123', 'fa'), null);
 });
