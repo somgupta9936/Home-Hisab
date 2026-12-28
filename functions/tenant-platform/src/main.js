@@ -145,7 +145,7 @@ export default async ({ req, res, log, error }) => {
       let familyMemberCreated = false;
       let ownerProfileCreated = false;
       try {
-        await teams.create({ teamId, name: displayName });
+        await teams.create({ teamId, name: displayName, roles: ['admin', 'editor', 'viewer'] });
         teamCreated = true;
         await tables.createRow({
           databaseId: DATABASE, tableId: FAMILIES, rowId: familyId,
