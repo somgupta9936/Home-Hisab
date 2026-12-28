@@ -36,7 +36,7 @@ Status: design artifact only. This file does not provision or modify Appwrite.
 Add required `family_id` string attribute to each table:
 `family-members`, `expenses`, `monthly-accounts`, `absences`, `payments`, `extra-expenses`, `expense-folders`, `income`, `budgets`, `activity-log`, `account-purchases`, `finance-transactions`, `loan-accounts`, `finance-accounts`, `credit-cards`, `loan-payments`.
 
-Add family/member context to `member-login-secrets`, but keep that table function-only with no client permissions. Do not return PIN hashes in API responses.
+Add family/member context to `member-login-secrets`, but keep that table function-only with no client permissions. Do not return PIN hashes in API responses. Add private function-only `tenant-transactions` with `family_id`, `user_id`, `transaction_id`, and `created_at`; it binds open Appwrite transaction IDs to the authenticated tenant and caller.
 
 ## Identity and access invariants
 
