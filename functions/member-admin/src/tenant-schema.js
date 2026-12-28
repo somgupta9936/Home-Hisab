@@ -29,6 +29,7 @@ export const HOUSEHOLD_TABLES = Object.freeze([
 
 export const FUNCTION_ONLY_TABLES = Object.freeze([
   'member-login-secrets',
+  'tenant-transactions',
 ]);
 
 export const REQUIRED_FAMILY_ATTRIBUTES = Object.freeze([
@@ -40,6 +41,7 @@ export const REQUIRED_TABLE_ATTRIBUTES = Object.freeze({
   'family-memberships': ['family_id', 'team_id', 'user_id', 'phone', 'role', 'active', 'legacy_free'],
   'platform-admins': ['user_id'],
   'member-login-secrets': ['family_id', 'membership_id', 'user_id', 'pin_hash'],
+  'tenant-transactions': ['family_id', 'user_id', 'transaction_id', 'created_at'],
 });
 
 export function validateTenantSchemaManifest({ existingTables, attributesByTable }) {
