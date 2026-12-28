@@ -53,7 +53,7 @@ export function buildLegacyMigrationPlan({ familyId, teamId, legacyOwnerUserId, 
 
   if (!seenUsers.has(legacyOwnerUserId)) throw new Error('Verified legacy owner must map to an existing household member.');
   const ownerMembership = membershipPlan.find(m => m.user_id === legacyOwnerUserId);
-  if (!ownerMembership || ownerMembership.active !== true) throw new Error('Verified legacy owner must be an active household member.');
+  if (!ownerMembership || ownerMembership.active === false) throw new Error('Verified legacy owner must be an active household member.');
 
   const tablePlan = Object.entries(rowsByTable).map(([tableId, rows]) => {
     if (!Array.isArray(rows)) throw new Error(`Invalid export for table ${tableId}.`);
