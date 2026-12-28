@@ -30,18 +30,35 @@ function makeClient(req) {
     .setKey(key);
 }
 
-async function listMemberships(tables, userId) {
-  const result = await tables.listRows({
-    databaseId: DATABASE,
-    tableId: MEMBERSHIPS,
-    queries: [Query.equal('user_id', userId), Query.equal('active', true), Query.limit(100)],
-  });
-  return result.rows || [];
+async function listMemberships(tables, userId, familyId = null) {
+  const rows = [];
+  let cursor = null;
+  while (true) {
+    const queries = [
+      Query.equal('user_id', userId),
+      Query.equal('active', true),
+      Query.limit(100),
+    ];
+    if (familyId) queries.push(Query.equal('family_id', familyId));
+    if (cursor) queries.push(Query.cursorAfter(cursor));
+    const result = await tables.listRows({
+      databaseId: DATABASE,
+      tableId: MEMBERSHIPS,
+      queries,
+    });
+    const page = result.rows || [];
+    rows.push(...page);
+    if (page.length < 100) break;
+    const nextCursor = page[page.length - 1]?.$id;
+    if (!nextCursor || nextCursor === cursor) throw new Error('Household membership pagination failed.');
+    cursor = nextCursor;
+  }
+  return rows;
 }
 
 async function authorizeFamily(tables, userId, familyId) {
   if (!userId || !familyId) throw new Error('Login and household selection are required.');
-  const memberships = await listMemberships(tables, userId);
+  const memberships = await listMemberships(tables, userId, familyId);
   const matches = memberships.filter(row => row.family_id === familyId && row.active !== false);
   if (matches.length !== 1) throw new Error('Household access denied.');
   const family = await tables.getRow({ databaseId: DATABASE, tableId: FAMILIES, rowId: familyId });
