@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:tenant": "node --test tests/multitenant-policy.test.mjs"
+    "test:tenant": "node --test tests/multitenant-policy.test.mjs",
+    "test:tenant-platform": "node --test functions/tenant-platform/test/*.test.js",
+    "test:all": "npm run test:tenant && npm run test:tenant-platform"
   }
 }
