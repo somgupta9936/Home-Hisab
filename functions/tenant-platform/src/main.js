@@ -179,7 +179,6 @@ export default async ({ req, res, log, error }) => {
       const membershipId = ID.unique();
       let teamCreated = false;
       let familyCreated = false;
-      let teamMemberCreated = false;
       let familyMemberCreated = false;
       let ownerProfileCreated = false;
       try {
@@ -194,8 +193,8 @@ export default async ({ req, res, log, error }) => {
           permissions: [],
         });
         familyCreated = true;
-        await teams.createMembership({ teamId, roles: ['owner'], userId });
-        teamMemberCreated = true;
+        // Appwrite automatically makes the team creator its owner.
+        // Do not create a second owner membership for the same user.
         await tables.createRow({
           databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: membershipId,
           data: {
@@ -242,11 +241,6 @@ export default async ({ req, res, log, error }) => {
           }
         });
         await rollback(familyMemberCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: membershipId }));
-        await rollback(teamMemberCreated, async () => {
-          const list = await teams.listMemberships({ teamId });
-          const m = (list.memberships || []).find(x => x.userId === userId);
-          if (m) await teams.deleteMembership({ teamId, membershipId: m.$id });
-        });
         await rollback(familyCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: FAMILIES, rowId: familyId }));
         await rollback(teamCreated, () => teams.delete({ teamId }));
         log('Household bootstrap rollback: ' + JSON.stringify(rollbackErrors));
