@@ -1,0 +1,47 @@
+name: Home Hisab Android Release
+on:
+  push:
+    branches: [android-app-build]
+    paths:
+      - 'app/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.4'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Prepare release signing key
+        env:
+          KEY_B64: ${{ secrets.HOME_HISAB_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.HOME_HISAB_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HOME_HISAB_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.HOME_HISAB_KEY_PASSWORD }}
+        run: |
+          test -n "$KEY_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          echo "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/home-hisab-release.jks"
+          echo "HOME_HISAB_KEYSTORE_FILE=$RUNNER_TEMP/home-hisab-release.jks" >> "$GITHUB_ENV"
+          echo "HOME_HISAB_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "HOME_HISAB_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "HOME_HISAB_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed APK and AAB
+        run: gradle --no-daemon assembleRelease bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-hisab-android-release
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
