@@ -6,8 +6,8 @@
  */
 const normalizePhone = value => String(value || '').replace(/\D/g, '').slice(-10);
 
-export function buildLegacyMigrationPlan({ familyId, teamId, legacyFamily, members, users, rowsByTable, receiptFiles }) {
-  if (!familyId || !teamId) throw new Error('Target family and Team IDs are required.');
+export function buildLegacyMigrationPlan({ familyId, teamId, legacyOwnerUserId, legacyFamily, members, users, rowsByTable, receiptFiles }) {
+  if (!familyId || !teamId || !legacyOwnerUserId) throw new Error('Target family, Team, and verified legacy owner user IDs are required.');
   if (!Array.isArray(members) || !Array.isArray(users) || !rowsByTable || !Array.isArray(receiptFiles)) {
     throw new Error('Complete legacy export is required.');
   }
@@ -51,6 +51,10 @@ export function buildLegacyMigrationPlan({ familyId, teamId, legacyFamily, membe
     };
   });
 
+  if (!seenUsers.has(legacyOwnerUserId)) throw new Error('Verified legacy owner must map to an existing household member.');
+  const ownerMembership = membershipPlan.find(m => m.user_id === legacyOwnerUserId);
+  if (!ownerMembership || ownerMembership.active !== true) throw new Error('Verified legacy owner must be an active household member.');
+
   const tablePlan = Object.entries(rowsByTable).map(([tableId, rows]) => {
     if (!Array.isArray(rows)) throw new Error(`Invalid export for table ${tableId}.`);
     const ids = new Set();
@@ -74,7 +78,7 @@ export function buildLegacyMigrationPlan({ familyId, teamId, legacyFamily, membe
     mode: 'dry_run',
     family: {
       $id: familyId,
-      owner_user_id: membershipPlan.find(m => m.role === 'owner')?.user_id || membershipPlan[0]?.user_id || null,
+      owner_user_id: legacyOwnerUserId,
       team_id: teamId,
       plan: 'free',
       subscription_status: 'free',
