@@ -7,6 +7,8 @@ const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8'
 test('new household owner must set a valid mobile and four-digit PIN', () => {
   assert.ok(source.includes("const phone = String(body.phone || '').replace(/\\\\D/g, '').slice(-10);"));
   assert.ok(source.includes("const pin = String(body.pin || '');"));
+  assert.ok(source.includes(String.raw\`replace(/\\D/g, '').slice(-10)\`));
+  assert.ok(source.includes(String.raw\`!/^\\d{10}$/.test(phone) || !/^\\d{4}$/.test(pin)\`));
   assert.ok(source.includes('A 10-digit mobile number and 4-digit PIN are required'));
 });
 
