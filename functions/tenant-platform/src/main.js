@@ -168,8 +168,13 @@ export default async ({ req, res, log, error }) => {
 
     if (action === 'createHousehold') {
       const displayName = String(body.displayName || '').trim();
+      const phone = String(body.phone || '').replace(/\\D/g, '').slice(-10);
+      const pin = String(body.pin || '');
       if (!displayName || displayName.length > 120) {
         return responseError(res, 400, 'Household name must be between 1 and 120 characters.');
+      }
+      if (!/^\\d{10}$/.test(phone) || !/^\\d{4}$/.test(pin)) {
+        return responseError(res, 400, 'A 10-digit mobile number and 4-digit PIN are required to activate household login.');
       }
       const familyId = ID.unique();
       const teamId = ID.unique();
@@ -178,6 +183,7 @@ export default async ({ req, res, log, error }) => {
       let familyCreated = false;
       let familyMemberCreated = false;
       let ownerProfileCreated = false;
+      let ownerSecretCreated = false;
       try {
         await teams.create({ teamId, name: displayName, roles: ['admin', 'editor', 'viewer'] });
         teamCreated = true;
@@ -196,7 +202,7 @@ export default async ({ req, res, log, error }) => {
           databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: membershipId,
           data: {
             family_id: familyId, team_id: teamId, user_id: userId,
-            role: 'owner', active: true, legacy_free: false,
+            role: 'owner', phone, active: true, legacy_free: false,
           },
           permissions: [],
         });
@@ -208,6 +214,7 @@ export default async ({ req, res, log, error }) => {
             family_id: familyId,
             name: String(owner.name || 'Owner').slice(0, 120),
             role: 'owner',
+            phone,
             can_edit: true,
             active: true,
             email: owner.email || '',
@@ -216,6 +223,20 @@ export default async ({ req, res, log, error }) => {
           permissions: [],
         });
         ownerProfileCreated = true;
+        await tables.createRow({
+          databaseId: DATABASE, tableId: 'member-login-secrets', rowId: ID.unique(),
+          data: {
+            family_id: familyId,
+            membership_id: membershipId,
+            user_id: userId,
+            phone,
+            pin_hash: hashPin(pin),
+            pin_failures: 0,
+            pin_locked_until: null,
+          },
+          permissions: [],
+        });
+        ownerSecretCreated = true;
         return res.json({
           ok: true, household: {
             familyId, displayName, role: 'owner', plan: 'free',
@@ -235,6 +256,15 @@ export default async ({ req, res, log, error }) => {
           });
           for (const profile of profiles.rows || []) {
             await tables.deleteRow({ databaseId: DATABASE, tableId: 'family-members', rowId: profile.$id });
+          }
+        });
+        await rollback(ownerSecretCreated, async () => {
+          const secrets = await tables.listRows({
+            databaseId: DATABASE, tableId: 'member-login-secrets',
+            queries: [Query.equal('family_id', familyId), Query.equal('membership_id', membershipId), Query.limit(2)],
+          });
+          for (const secret of secrets.rows || []) {
+            await tables.deleteRow({ databaseId: DATABASE, tableId: 'member-login-secrets', rowId: secret.$id });
           }
         });
         await rollback(familyMemberCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: membershipId }));
