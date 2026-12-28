@@ -1,4 +1,5 @@
 import { Client, ID, Users, Teams, TablesDB, Query } from 'node-appwrite';
+import { randomBytes, scryptSync } from 'node:crypto';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -9,6 +10,11 @@ const HOUSEHOLD_TABLES = [
   'account-purchases', 'finance-transactions', 'loan-accounts',
   'finance-accounts', 'credit-cards', 'loan-payments',
 ];
+
+function hashPin(pin) {
+  const salt = randomBytes(16);
+  return `${salt.toString('hex')}:${scryptSync(String(pin), salt, 64).toString('hex')}`;
+}
 
 function responseError(res, status, message) {
   return res.json({ ok: false, message }, status);
@@ -200,14 +206,16 @@ export default async ({ req, res, log, error }) => {
         permissions: [],
       });
       // PIN secrets are private and only the server Function can access this table.
-      const secretRows = await tables.listRows({
-        databaseId: DATABASE, tableId: 'member-login-secrets',
-        queries: [Query.equal('membership_id', newMembershipId), Query.limit(1)],
+      await tables.createRow({
+        databaseId: DATABASE, tableId: 'member-login-secrets', rowId: ID.unique(),
+        data: {
+          family_id: familyId, membership_id: newMembershipId, user_id: user.$id,
+          phone, pin_hash: hashPin(pin), pin_failures: 0, pin_locked_until: null,
+        },
+        permissions: [],
       });
-      if ((secretRows.rows || []).length) throw new Error('Unexpected duplicate login secret.');
       return res.json({
         ok: true, member: { membershipId: newMembershipId, userId: user.$id, name, phone, role },
-        pinSetupRequired: true,
       }, 201);
     }
 
