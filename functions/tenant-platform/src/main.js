@@ -293,15 +293,35 @@ export default async ({ req, res, log, error }) => {
       const profileId = ID.unique();
       const secretId = ID.unique();
       let teamMembershipCreated = false;
+      let teamMembershipUpdated = false;
+      let previousTeamRoles = null;
+      let existingTeamMembershipId = null;
       let familyMembershipCreated = false;
       let profileCreated = false;
       let secretCreated = false;
       try {
         const existingTeamMembers = await teams.listMemberships({ teamId: family.team_id });
-        const alreadyInTeam = (existingTeamMembers.memberships || []).some(m => m.userId === user.$id);
-        if (!alreadyInTeam) {
+        const matchingTeamMemberships = (existingTeamMembers.memberships || [])
+          .filter(m => m.userId === user.$id);
+        if (matchingTeamMemberships.length > 1) {
+          throw new Error('Duplicate Appwrite Team memberships require manual review.');
+        }
+        const existingTeamMembership = matchingTeamMemberships[0] || null;
+        if (!existingTeamMembership) {
           await teams.createMembership({ teamId: family.team_id, roles: [role], userId: user.$id });
           teamMembershipCreated = true;
+        } else {
+          existingTeamMembershipId = existingTeamMembership.$id;
+          previousTeamRoles = Array.isArray(existingTeamMembership.roles)
+            ? [...existingTeamMembership.roles] : [];
+          if (previousTeamRoles.length !== 1 || previousTeamRoles[0] !== role) {
+            await teams.updateMembership({
+              teamId: family.team_id,
+              membershipId: existingTeamMembershipId,
+              roles: [role],
+            });
+            teamMembershipUpdated = true;
+          }
         }
         await tables.createRow({
           databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: newMembershipId,
@@ -346,6 +366,11 @@ export default async ({ req, res, log, error }) => {
           const tm = (teamRows.memberships || []).find(m => m.userId === user.$id);
           if (tm) await teams.deleteMembership({ teamId: family.team_id, membershipId: tm.$id });
         });
+        await rollback(teamMembershipUpdated, () => teams.updateMembership({
+          teamId: family.team_id,
+          membershipId: existingTeamMembershipId,
+          roles: previousTeamRoles,
+        }));
         await rollback(createdUser, () => users.delete({ userId: user.$id }));
         log('Member invitation rollback: ' + JSON.stringify(rollbackErrors));
         throw cause;
