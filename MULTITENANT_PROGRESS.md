@@ -35,3 +35,6 @@ Updated: 2026-12-28
 
 - Added a family-bound phone membership resolver for the upcoming login flow. It requires a selected family, matches phone only within that family, and rejects inactive or duplicate matches. Added cross-family and ambiguity tests.
 - Appwrite account inspection confirms only the production `home-hisab-2026` project is currently available and it has no staging environment. Production schema/data remain untouched; end-to-end tenant integration is blocked until a separate staging project is provisioned.
+
+- Added a membership-bound PIN-secret resolver: tenant-aware login accepts a secret only when both `membership_id` and `family_id` match the resolved active membership, and rejects duplicates, missing hashes, and legacy phone-only secrets. Added isolation tests.
+- Fixed an escaped-regex defect found by CI in phone normalization; the failing test exposed that formatted phone numbers were not being normalized as intended.
