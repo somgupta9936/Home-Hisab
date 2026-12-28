@@ -36,3 +36,40 @@ export function assertFamilyScope(actorMembership, requestedFamilyId) {
   }
   return actorMembership;
 }
+
+
+/**
+ * Build a server-side authorizer around trusted Appwrite data adapters.
+ * The adapters must use the Function execution key and must never return
+ * client-filtered results as proof of membership.
+ */
+export function createTenantAuthorizer({ listMembershipsForUser, getFamilyById }) {
+  if (typeof listMembershipsForUser !== 'function' || typeof getFamilyById !== 'function') {
+    throw new TypeError('Trusted membership and family lookup adapters are required.');
+  }
+
+  return async function authorize(userId, requestedFamilyId) {
+    if (!userId || !requestedFamilyId) throw new Error('User and family are required.');
+
+    const [memberships, family] = await Promise.all([
+      listMembershipsForUser(userId),
+      getFamilyById(requestedFamilyId),
+    ]);
+
+    const membership = resolveActiveMembership(memberships, userId, requestedFamilyId);
+    if (!membership || !family) throw new Error('Family access denied.');
+    if (!family.$id || family.$id !== requestedFamilyId) throw new Error('Family access denied.');
+    if (!family.team_id || membership.team_id !== family.team_id) {
+      throw new Error('Family membership integrity check failed.');
+    }
+
+    return Object.freeze({
+      familyId: family.$id,
+      teamId: family.team_id,
+      ownerUserId: family.owner_user_id,
+      role: membership.role,
+      active: true,
+      grandfatheredFree: isGrandfatheredFree(family, membership),
+    });
+  };
+}
