@@ -34,3 +34,34 @@ export function resolveUniqueMembership(rows, familyId, phone) {
   );
   return matches.length === 1 ? matches[0] : null;
 }
+
+/**
+ * Pure PIN lockout transition. Persist the returned fields atomically with the
+ * secret row update. Invalid lock timestamps fail closed.
+ */
+export function evaluatePinAttempt(secret, pinMatches, now = Date.now()) {
+  const lockedUntil = secret?.pin_locked_until ? Date.parse(secret.pin_locked_until) : 0;
+  if (secret?.pin_locked_until && !Number.isFinite(lockedUntil)) {
+    return Object.freeze({ allowed: false, locked: true, status: 429, data: null });
+  }
+  if (lockedUntil > now) {
+    return Object.freeze({ allowed: false, locked: true, status: 429, data: null });
+  }
+  if (pinMatches) {
+    return Object.freeze({
+      allowed: true, locked: false, status: 200,
+      data: { pin_failures: 0, pin_locked_until: null },
+    });
+  }
+  const failures = Math.max(0, Number(secret?.pin_failures) || 0) + 1;
+  if (failures >= 5) {
+    return Object.freeze({
+      allowed: false, locked: true, status: 429,
+      data: { pin_failures: 0, pin_locked_until: new Date(now + 15 * 60 * 1000).toISOString() },
+    });
+  }
+  return Object.freeze({
+    allowed: false, locked: false, status: 401,
+    data: { pin_failures: failures, pin_locked_until: null },
+  });
+}
