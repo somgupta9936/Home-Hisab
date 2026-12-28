@@ -9,9 +9,11 @@ if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySel
 // All family members must be able to read and update shared household rows.
 // Each creator gets delete permission only for their own row; editors never grant owner-only roles.
 const familyRowPerms=()=>[
-  Permission.read(Role.team(FAMILY_TEAM)),
-  Permission.update(Role.team(FAMILY_TEAM)),
-  Permission.delete(Role.user(state.user.$id))
+  // Shared family rows are readable and editable by every confirmed editor.
+  // The tables do not grant delete at table level, so do not attach a
+  // row-level delete permission to createRow/updateRow requests.
+  Permission.read(Role.team(FAMILY_TEAM,'editor')),
+  Permission.update(Role.team(FAMILY_TEAM,'editor'))
 ];
 const rowPerms=()=>familyRowPerms();
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
