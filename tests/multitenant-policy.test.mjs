@@ -535,3 +535,18 @@ test('tenant platform relies on Appwrite team creator ownership exactly once', a
   assert.doesNotMatch(handler, /teams\.createMembership\(/,
     'Appwrite assigns the team creator as owner; a second owner membership is invalid');
 });
+
+
+test('re-inviting an existing Team member synchronizes role and restores it on failure', async () => {
+  const source = await readFile(new URL('../functions/tenant-platform/src/main.js', import.meta.url), 'utf8');
+  const start = source.indexOf("if (action === 'inviteMember')");
+  const end = source.indexOf("return responseError(res, 400, 'Unknown action.')", start);
+  assert.ok(start >= 0 && end > start, 'member invitation handler exists');
+  const handler = source.slice(start, end);
+  assert.match(handler, /matchingTeamMemberships\.length > 1/,
+    'ambiguous Team memberships fail closed');
+  assert.match(handler, /teams\.updateMembership\(\{[\s\S]*?roles: \[role\]/,
+    'existing Team member role is synchronized');
+  assert.match(handler, /rollback\(teamMembershipUpdated, \(\) => teams\.updateMembership\([\s\S]*?roles: previousTeamRoles/,
+    'a later failure restores the prior Team roles');
+});
