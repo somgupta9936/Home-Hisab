@@ -65,3 +65,12 @@ Updated: 2026-12-28
 - Expanded policy tests for list filtering, create/update tenant stamping, cross-family read/update/delete rejection, Team-only permission construction, receipt path namespacing, new household bootstrap, and rollback.
 - GitHub Actions confirmed success for the helper and bootstrap commits. The newest repository-adapter test run is queued/in progress and must be checked before claiming the entire latest test set is green.
 - Runtime integration is still pending: current `app.runtime.js` contains direct TablesDB operations (3 list, 14 create, 19 update, 8 delete calls) and hard-coded production project/team constants. Do not simply replace constants; all these operations, login, backup/restore, and receipt handling need a verified tenant context. No production runtime or deployment has been changed.
+
+## PIN lockout concurrency hardening (2026-12-28)
+- Added `functions/tenant-platform/src/pin-attempt-store.js` to persist PIN attempt transitions through Appwrite TablesDB transactions.
+- Each attempt rereads the private secret row, verifies the PIN against the current hash, stages the counter/lock update, and commits. Transaction conflicts trigger a bounded retry against fresh row state; non-conflict errors fail closed.
+- Login now uses the transaction-backed helper instead of a direct stale read-modify-write update.
+- Added tests for a concurrent counter update winning the first commit, retrying from the newer count, and the fifth failed attempt locking for 15 minutes.
+- GitHub Actions run #63 passed for the initial transaction retry tests; latest run #65 passed after strengthening the concurrent-counter regression test.
+- This is code and CI only. No Function deployment, staging customer data, production DB, or live Worker was changed.
+- Remaining verification: exercise the transaction conflict behavior against the staging Appwrite project with concurrent requests before relying on it in a deployed login flow.
