@@ -9,6 +9,8 @@ Updated: 2026-12-28
 - Added `tests/multitenant-policy.test.mjs` for permanent legacy-Free access, new Free-plan defaults, cross-family denial, inactive-member denial, and fail-closed membership checks.
 - Added reusable fail-closed server authorization primitives in `functions/member-admin/src/tenant-security.js` for exact active membership resolution, same-family admin authorization, family-scope assertions, and grandfathered-Free checks.
 - Added `TENANT_SCHEMA_MIGRATION_CONTRACT.md` documenting the exact platform/data table fields, family-bound login rules, per-family Team permissions, legacy-Free invariants, dry-run migration sequence, and two-household release gates.
+- Added `buildLegacyMigrationPlan()` as a pure dry-run planner. It maps existing members by Appwrite user ID first, uses phone only as an unambiguous fallback, rejects duplicate/ambiguous identities and foreign-family rows, preserves record IDs, and reports row/member/receipt totals without performing writes.
+- Added migration planner tests for legacy Free grandfathering, identity matching, receipt Team assignment, ambiguous phone rejection, duplicate IDs, and foreign-family rejection.
 - Extended policy coverage for duplicate memberships, cross-family member administration, inactive memberships, and permanent legacy-Free behavior. Executed the five new primitive tests locally: 5 passed, 0 failed. (The earlier five policy tests remain separate.)
 
 - Added `createTenantAuthorizer()` to resolve a caller's active membership and family record using trusted server-side lookup adapters, then verify the membership Team matches the family's Team. It returns a minimal immutable authorization context and fails closed on missing/mismatched data.
