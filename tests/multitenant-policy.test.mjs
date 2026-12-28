@@ -521,3 +521,17 @@ test('tenant repository refuses cross-family list results, update and delete', a
   await assert.rejects(() => repo.update('expenses', 'b1', { amount: 1 }, tenantA), /cross-family/i);
   await assert.rejects(() => repo.remove('expenses', 'b1', tenantA), /cross-family/i);
 });
+
+
+import { readFile } from 'node:fs/promises';
+
+test('tenant platform relies on Appwrite team creator ownership exactly once', async () => {
+  const source = await readFile(new URL('../functions/tenant-platform/src/main.js', import.meta.url), 'utf8');
+  const start = source.indexOf("if (action === 'createHousehold')");
+  const end = source.indexOf("if (action === 'householdSummary')", start);
+  assert.ok(start >= 0 && end > start, 'household bootstrap handler exists');
+  const handler = source.slice(start, end);
+  assert.match(handler, /teams\.create\(\{ teamId, name: displayName/);
+  assert.doesNotMatch(handler, /teams\.createMembership\(/,
+    'Appwrite assigns the team creator as owner; a second owner membership is invalid');
+});
