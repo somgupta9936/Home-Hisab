@@ -454,3 +454,62 @@ test('household bootstrap rolls back partially provisioned resources on failure'
     'deleteTeamMembership', 'deleteFamily', 'deleteTeam',
   ]);
 });
+
+
+import { createTenantRepository } from '../functions/member-admin/src/tenant-data-access.js';
+
+test('tenant repository scopes list and stamps tenant ownership on create', async () => {
+  const calls = [];
+  const fakeDb = {
+    listRows: async args => (calls.push(['listRows', args]), { rows: [{ $id: 'a1', family_id: 'family-a' }] }),
+    createRow: async args => (calls.push(['createRow', args]), { $id: args.rowId, ...args.data }),
+    getRow: async () => ({ $id: 'a1', family_id: 'family-a' }),
+    updateRow: async args => args,
+    deleteRow: async args => args,
+  };
+  const repo = createTenantRepository({
+    databaseId: 'db',
+    tablesDb: fakeDb,
+    query: { equal: (key, value) => ({ type: 'equal', key, value }) },
+    permissionAdapters: {
+      teamRole: teamId => ({ teamId }),
+      read: () => 'read',
+      create: () => 'create',
+      update: () => 'update',
+      delete: () => 'delete',
+    },
+  });
+  const listed = await repo.list('expenses', [], tenantA);
+  assert.equal(listed[0].family_id, 'family-a');
+  assert.deepEqual(calls[0][1].queries, [
+    { type: 'equal', key: 'family_id', value: ['family-a'] },
+  ]);
+  const created = await repo.create('expenses', 'a2', { amount: 50 }, tenantA);
+  assert.equal(created.family_id, 'family-a');
+  assert.deepEqual(calls[1][1].permissions, ['read', 'create', 'update', 'delete']);
+});
+
+test('tenant repository refuses cross-family list results, update and delete', async () => {
+  const fakeDb = {
+    listRows: async () => ({ rows: [{ $id: 'b1', family_id: 'family-b' }] }),
+    createRow: async args => args,
+    getRow: async () => ({ $id: 'b1', family_id: 'family-b' }),
+    updateRow: async args => args,
+    deleteRow: async args => args,
+  };
+  const repo = createTenantRepository({
+    databaseId: 'db',
+    tablesDb: fakeDb,
+    query: { equal: () => 'family-filter' },
+    permissionAdapters: {
+      teamRole: teamId => teamId,
+      read: () => 'read',
+      create: () => 'create',
+      update: () => 'update',
+      delete: () => 'delete',
+    },
+  });
+  await assert.rejects(() => repo.list('expenses', [], tenantA), /cross-family/i);
+  await assert.rejects(() => repo.update('expenses', 'b1', { amount: 1 }, tenantA), /cross-family/i);
+  await assert.rejects(() => repo.remove('expenses', 'b1', tenantA), /cross-family/i);
+});
