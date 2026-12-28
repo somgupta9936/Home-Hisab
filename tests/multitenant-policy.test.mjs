@@ -310,3 +310,69 @@ test('schema validator requires membership-bound PIN secret attributes', () => {
     item => item.table === 'member-login-secrets' && item.attribute === 'family_id'
   ));
 });
+
+
+import {
+  buildFamilyScopedQueries,
+  scopeRowForCreate,
+  scopeRowForUpdate,
+  assertRowFamily,
+  buildFamilyTeamPermissions,
+  buildFamilyReceiptFolder,
+} from '../functions/member-admin/src/tenant-data-access.js';
+
+const tenantA = Object.freeze({ familyId: 'family-a', teamId: 'team-a' });
+
+test('every list query receives a server-derived family filter', () => {
+  const original = ['limit(20)', 'orderDesc($createdAt)'];
+  const result = buildFamilyScopedQueries(original, tenantA, (key, values) => ({ key, values }));
+  assert.deepEqual(result.slice(0, 2), original);
+  assert.deepEqual(result[2], { key: 'family_id', values: ['family-a'] });
+  assert.equal(original.length, 2, 'caller query array is not mutated');
+});
+
+test('tenant list query refuses missing context or malformed adapter', () => {
+  assert.throws(() => buildFamilyScopedQueries([], null, () => 'x'), /verified tenant context/i);
+  assert.throws(() => buildFamilyScopedQueries([], tenantA, null), /equal-query adapter/i);
+});
+
+test('row creation always stamps trusted family ID and rejects spoofed family', () => {
+  assert.deepEqual(scopeRowForCreate({ amount: 10 }, tenantA), { amount: 10, family_id: 'family-a' });
+  assert.deepEqual(scopeRowForCreate({ amount: 10, family_id: 'family-a' }, tenantA), { amount: 10, family_id: 'family-a' });
+  assert.throws(() => scopeRowForCreate({ amount: 10, family_id: 'family-b' }, tenantA), /cross-family/i);
+});
+
+test('row update cannot change tenant ownership', () => {
+  assert.deepEqual(scopeRowForUpdate({ amount: 20, note: 'updated', family_id: 'family-a' }, tenantA), { amount: 20, note: 'updated' });
+  assert.throws(() => scopeRowForUpdate({ family_id: 'family-b' }, tenantA), /cross-family/i);
+});
+
+test('fetched rows must match the authorized family before use', () => {
+  const row = { $id: 'row-a', family_id: 'family-a' };
+  assert.equal(assertRowFamily(row, tenantA), row);
+  assert.throws(() => assertRowFamily({ $id: 'row-b', family_id: 'family-b' }, tenantA), /cross-family/i);
+  assert.throws(() => assertRowFamily(null, tenantA), /cross-family/i);
+});
+
+test('file and row permissions are limited to the household Team', () => {
+  const calls = [];
+  const adapters = {
+    teamRole: id => ({ team: id }),
+    read: role => (calls.push(['read', role]), 'read:team'),
+    create: role => (calls.push(['create', role]), 'create:team'),
+    update: role => (calls.push(['update', role]), 'update:team'),
+    delete: role => (calls.push(['delete', role]), 'delete:team'),
+  };
+  assert.deepEqual(buildFamilyTeamPermissions('team-a', adapters), [
+    'read:team', 'create:team', 'update:team', 'delete:team',
+  ]);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every(([, role]) => role.team === 'team-a'));
+  assert.throws(() => buildFamilyTeamPermissions('', adapters), /team/i);
+});
+
+test('receipt storage paths are namespaced by family and validate object IDs', () => {
+  assert.equal(buildFamilyReceiptFolder(tenantA, 'receipt-1'), 'families/family-a/receipts/receipt-1');
+  assert.throws(() => buildFamilyReceiptFolder(tenantA, '../other-family'), /valid receipt/i);
+  assert.throws(() => buildFamilyReceiptFolder(null, 'receipt-1'), /verified tenant context/i);
+});
