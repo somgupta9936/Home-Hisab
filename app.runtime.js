@@ -14,7 +14,23 @@ const familyRowPerms=()=>[
   Permission.delete(Role.team(FAMILY_TEAM,'editor')),
   Permission.delete(Role.team(FAMILY_TEAM,'owner'))
 ];
-const rowPerms=()=>familyRowPerms();
+// Build row permissions from the signed-in member's actual team roles.
+// Editors must never submit owner-scoped permissions; Appwrite rejects them.
+const rowPerms=()=>{
+  const roles=state.membership?.roles||[];
+  const permissions=[
+    Permission.read(Role.team(FAMILY_TEAM)),
+    Permission.update(Role.team(FAMILY_TEAM,'editor')),
+    Permission.delete(Role.team(FAMILY_TEAM,'editor'))
+  ];
+  if(roles.includes('owner')||roles.includes('admin')){
+    permissions.push(
+      Permission.update(Role.team(FAMILY_TEAM,'owner')),
+      Permission.delete(Role.team(FAMILY_TEAM,'owner'))
+    );
+  }
+  return permissions;
+};
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
 const $=s=>document.querySelector(s); const $$=s=>[...document.querySelectorAll(s)];
