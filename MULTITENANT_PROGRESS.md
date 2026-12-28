@@ -11,6 +11,10 @@ Updated: 2026-12-28
 - Added `TENANT_SCHEMA_MIGRATION_CONTRACT.md` documenting the exact platform/data table fields, family-bound login rules, per-family Team permissions, legacy-Free invariants, dry-run migration sequence, and two-household release gates.
 - Extended policy coverage for duplicate memberships, cross-family member administration, inactive memberships, and permanent legacy-Free behavior. Executed the five new primitive tests locally: 5 passed, 0 failed. (The earlier five policy tests remain separate.)
 
+- Added `createTenantAuthorizer()` to resolve a caller's active membership and family record using trusted server-side lookup adapters, then verify the membership Team matches the family's Team. It returns a minimal immutable authorization context and fails closed on missing/mismatched data.
+- Added tests for server-side family resolution, cross-family denial, and Team-ID mismatch.
+- Added a Node test script and GitHub Actions workflow for repeatable policy-test execution. GitHub has not reported a workflow run yet, so CI execution is pending; no new pass claim is made.
+
 ## Not yet implemented
 - No multi-tenant runtime or member-admin changes have been deployed.
 - No Appwrite schema, permissions, rows, users, teams, or receipt files have been modified.
