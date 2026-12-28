@@ -136,8 +136,6 @@ export default async ({ req, res, log, error }) => {
       if (!displayName || displayName.length > 120) {
         return responseError(res, 400, 'Household name must be between 1 and 120 characters.');
       }
-      const existing = await listMemberships(tables, userId);
-      if (existing.length >= 10) return responseError(res, 409, 'Household limit reached.');
       const familyId = ID.unique();
       const teamId = ID.unique();
       const membershipId = ID.unique();
