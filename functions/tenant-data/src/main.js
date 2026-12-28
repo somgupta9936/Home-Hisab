@@ -1,6 +1,7 @@
 import {
   Client, TablesDB, Query, Account, Permission, Role,
 } from 'node-appwrite';
+import { randomUUID } from 'node:crypto';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -144,7 +145,7 @@ export default async ({ req, res, error }) => {
       const row = { ...data, family_id: familyId };
       const created = await tables.createRow({
         databaseId: DATABASE, tableId,
-        rowId: String(body.rowId || require('node:crypto').randomUUID()),
+        rowId: String(body.rowId || randomUUID()),
         data: row, permissions: familyPermissions(context.teamId),
       });
       if (created.family_id !== familyId) throw new Error('Created row tenant verification failed.');
