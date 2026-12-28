@@ -1,5 +1,5 @@
 import { Client, ID, Users, Teams, TablesDB, Query, Account } from 'node-appwrite';
-import { hashPin, normalizePhone, verifyPin, evaluatePinAttempt } from './policy.js';
+import { hashPin, normalizePhone } from './policy.js';
 import { commitPinAttempt } from './pin-attempt-store.js';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
