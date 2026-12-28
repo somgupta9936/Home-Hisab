@@ -6,18 +6,16 @@ const RECEIPTS='home-hisab-receipts';
 const FAMILY_TEAM='home-hisab-family';
 const {Client,Account,Teams,TablesDB,Storage,Functions,ID,Query,Permission,Role}=window.Appwrite||{};
 if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySelector('#authMsg').textContent='Appwrite SDK लोड नहीं हुआ। पेज Refresh करें या इंटरनेट कनेक्शन जाँचें।';throw new Error('Appwrite Web SDK failed to load');}
-// Appwrite row permissions must target actual configured team roles.
-// Valid scopes accepted by this collection:
-//   team:home-hisab-family        (all family members — admin+editor+viewer) ✓
-//   team:home-hisab-family/editor (editors only)                            ✓
-//   team:home-hisab-family/admin    NOT accepted ✗  (use unscoped team instead)
+// Editors can create/read/update household records; viewers can read; only admins receive delete permission.
 const familyRowPerms=()=>[
-  Permission.read(Role.team(FAMILY_TEAM)),                                    // all family members can read
-  Permission.update(Role.team(FAMILY_TEAM)),                                  // admin+editor can create/read/update
-  Permission.delete(Role.team(FAMILY_TEAM))                                    // row-level delete; UI/code restricts delete to admin only
+  Permission.read(Role.team(FAMILY_TEAM,'admin')),
+  Permission.update(Role.team(FAMILY_TEAM,'admin')),
+  Permission.read(Role.team(FAMILY_TEAM,'editor')),
+  Permission.update(Role.team(FAMILY_TEAM,'editor')),
+  Permission.read(Role.team(FAMILY_TEAM,'viewer')),
+  ...(canAdmin()?[Permission.delete(Role.team(FAMILY_TEAM,'admin'))]:[])
 ];
-// Viewers are read-only (UI-enforced), editors can create/read/update, and only admins receive delete permission.
-const rowPerms=familyRowPerms;
+const rowPerms=()=>familyRowPerms();
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
 const $=s=>document.querySelector(s); const $$=s=>[...document.querySelectorAll(s)];
