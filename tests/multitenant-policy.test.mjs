@@ -59,6 +59,7 @@ import {
   assertFamilyScope,
   createTenantAuthorizer,
   resolveMembershipForPhone,
+  resolveMembershipLoginSecret,
 } from '../functions/member-admin/src/tenant-security.js';
 
 test('server membership resolver requires an exact active user-family match', () => {
@@ -260,4 +261,28 @@ test('phone login rejects duplicate or inactive membership matches', () => {
   assert.equal(resolveMembershipForPhone([row, { ...row, user_id: 'u2' }], '9876543210', 'fa'), null);
   assert.equal(resolveMembershipForPhone([{ ...row, active: false }], '9876543210', 'fa'), null);
   assert.equal(resolveMembershipForPhone([row], '123', 'fa'), null);
+});
+
+
+test('PIN secret lookup requires exact family and membership binding', () => {
+  const membership = { $id: 'membership-a', family_id: 'family-a' };
+  const rows = [
+    { membership_id: 'membership-a', family_id: 'family-a', pin_hash: 'hash-a' },
+    { membership_id: 'membership-b', family_id: 'family-b', pin_hash: 'hash-b' },
+    { membership_id: 'membership-a', family_id: 'family-b', pin_hash: 'wrong-family' },
+  ];
+  assert.equal(resolveMembershipLoginSecret(rows, membership)?.pin_hash, 'hash-a');
+  assert.equal(resolveMembershipLoginSecret(rows.slice(1), membership), null);
+  assert.equal(resolveMembershipLoginSecret([
+    rows[0], { ...rows[0], pin_hash: 'duplicate' },
+  ], membership), null);
+});
+
+test('legacy phone-only PIN secrets cannot be used in tenant-aware login', () => {
+  assert.equal(resolveMembershipLoginSecret([
+    { phone: '9876543210', user_id: 'u1', pin_hash: 'legacy-hash' },
+  ], { $id: 'm1', family_id: 'fa' }), null);
+  assert.equal(resolveMembershipLoginSecret([
+    { membership_id: 'm1', family_id: 'fa' },
+  ], { $id: 'm1', family_id: 'fa' }), null);
 });
