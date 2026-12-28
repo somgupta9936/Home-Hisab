@@ -168,12 +168,12 @@ export default async ({ req, res, log, error }) => {
 
     if (action === 'createHousehold') {
       const displayName = String(body.displayName || '').trim();
-      const phone = String(body.phone || '').replace(/\\D/g, '').slice(-10);
+      const phone = String(body.phone || '').replace(/\D/g, '').slice(-10);
       const pin = String(body.pin || '');
       if (!displayName || displayName.length > 120) {
         return responseError(res, 400, 'Household name must be between 1 and 120 characters.');
       }
-      if (!/^\\d{10}$/.test(phone) || !/^\\d{4}$/.test(pin)) {
+      if (!/^\d{10}$/.test(phone) || !/^\d{4}$/.test(pin)) {
         return responseError(res, 400, 'A 10-digit mobile number and 4-digit PIN are required to activate household login.');
       }
       const familyId = ID.unique();
