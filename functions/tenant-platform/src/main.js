@@ -79,9 +79,9 @@ export default async ({ req, res, log, error }) => {
 
     if (action === 'login') {
       const familyId = String(body.familyId || '');
-      const phone = String(body.phone || '').replace(/\\D/g, '').slice(-10);
+      const phone = String(body.phone || '').replace(/\D/g, '').slice(-10);
       const pin = String(body.pin || '');
-      if (!familyId || !/^\\d{10}$/.test(phone) || !/^\\d{4}$/.test(pin)) {
+      if (!familyId || !/^\d{10}$/.test(phone) || !/^\d{4}$/.test(pin)) {
         return responseError(res, 400, 'Household, 10-digit mobile and 4-digit PIN are required.');
       }
       const family = await tables.getRow({ databaseId: DATABASE, tableId: FAMILIES, rowId: familyId });
