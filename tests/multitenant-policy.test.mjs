@@ -170,7 +170,7 @@ test('legacy migration dry-run preserves IDs and marks every existing member Fre
 
 test('legacy migration planner rejects ambiguous phone mapping', () => {
   assert.throws(() => buildLegacyMigrationPlan({
-    familyId: 'f', teamId: 't',
+    familyId: 'f', teamId: 't', legacyOwnerUserId: 'u1',
     members: [{ $id: 'm1', phone: '9876543210' }],
     users: [{ $id: 'u1', phone: '9876543210' }, { $id: 'u2', phone: '9876543210' }],
     rowsByTable: {}, receiptFiles: [],
@@ -178,7 +178,7 @@ test('legacy migration planner rejects ambiguous phone mapping', () => {
 });
 
 test('legacy migration planner rejects duplicate row IDs and foreign family rows', () => {
-  const base = { familyId: 'f', teamId: 't', legacyOwnerUserId: 'u1', members: [], users: [], receiptFiles: [] };
+  const base = { familyId: 'f', teamId: 't', legacyOwnerUserId: 'u1', members: [{ $id: 'm1', user_id: 'u1', phone: '9876543210' }], users: [{ $id: 'u1', phone: '9876543210' }], receiptFiles: [] };
   assert.throws(() => buildLegacyMigrationPlan({
     ...base, rowsByTable: { expenses: [{ $id: 'x' }, { $id: 'x' }] },
   }), /duplicate row ID/i);
