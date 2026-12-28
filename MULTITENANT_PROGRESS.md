@@ -32,3 +32,6 @@ Updated: 2026-12-28
 5. Run two-household integration tests in a non-production Appwrite project before requesting approval for production migration.
 
 - Hardened the legacy migration planner: it now requires the verified owner Appwrite User ID explicitly and refuses to guess an owner from role order or the first member. The owner must map to an existing active household member; tests cover missing, foreign, inactive, and valid owner cases.
+
+- Added a family-bound phone membership resolver for the upcoming login flow. It requires a selected family, matches phone only within that family, and rejects inactive or duplicate matches. Added cross-family and ambiguity tests.
+- Appwrite account inspection confirms only the production `home-hisab-2026` project is currently available and it has no staging environment. Production schema/data remain untouched; end-to-end tenant integration is blocked until a separate staging project is provisioned.
