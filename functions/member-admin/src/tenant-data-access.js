@@ -69,12 +69,14 @@ export function buildFamilyTeamPermissions(teamId, adapters) {
       typeof adapters.teamRole !== 'function') {
     throw new TypeError('A family Team and Appwrite permission adapters are required.');
   }
-  const role = adapters.teamRole(teamId);
+  // Viewers are read-only. Editors/admins/owners can create and update;
+  // deletion is reserved for admins and owners.
+  const teamRole = role => adapters.teamRole(teamId, role);
   return [
-    adapters.read(role),
-    adapters.create(role),
-    adapters.update(role),
-    adapters.delete(role),
+    adapters.read(adapters.teamRole(teamId)),
+    ...['owner', 'admin', 'editor'].map(role => adapters.create(teamRole(role))),
+    ...['owner', 'admin', 'editor'].map(role => adapters.update(teamRole(role))),
+    ...['owner', 'admin'].map(role => adapters.delete(teamRole(role))),
   ];
 }
 
