@@ -74,3 +74,13 @@ Updated: 2026-12-28
 - GitHub Actions run #63 passed for the initial transaction retry tests; latest run #65 passed after strengthening the concurrent-counter regression test.
 - This is code and CI only. No Function deployment, staging customer data, production DB, or live Worker was changed.
 - Remaining verification: exercise the transaction conflict behavior against the staging Appwrite project with concurrent requests before relying on it in a deployed login flow.
+
+## Server-authorized tenant data API scaffold (2026-12-28)
+- Added `functions/tenant-data/` as a separate Node 22-compatible Appwrite Function source package; it is not deployed.
+- Every request validates `x-appwrite-user-jwt` through Appwrite Account before creating a privileged server client.
+- Resolves exactly one active `family-memberships` row for the selected family and verifies its Team ID matches the family record.
+- Provides family-scoped list/create/update/delete for the explicit household-table allowlists. List adds a server-derived `family_id` query and rejects any foreign row returned by the database.
+- Create stamps the verified family ID and applies Team-role-specific row permissions. Update/delete first fetch and verify the target row's family. Viewer/editor/admin/owner actions are checked server-side.
+- Platform tables and PIN secret storage are not exposed by generic CRUD. Member profile rows are read-only through this API; member lifecycle remains a separate privileged workflow.
+- Added six code-level security contract tests and wired them into `npm run test:all`. GitHub Actions run #70 passed.
+- This is a backend scaffold only. The existing browser runtime is not switched over; its direct Appwrite CRUD, transactions, receipts, and backup/restore still need a complete adapter and staging integration. Do not deploy this Function or expose it to users until those workflows are implemented and exercised against staging.
