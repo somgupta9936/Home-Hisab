@@ -194,6 +194,7 @@ import {
   PLATFORM_TABLES,
   HOUSEHOLD_TABLES,
   FUNCTION_ONLY_TABLES,
+  REQUIRED_TABLE_ATTRIBUTES,
   validateTenantSchemaManifest,
 } from '../functions/member-admin/src/tenant-schema.js';
 
@@ -221,10 +222,14 @@ test('schema validator reports missing tables and family_id attributes', () => {
 
 test('schema validator passes only when all platform and household tables are present and scoped', () => {
   const existingTables = [...PLATFORM_TABLES, ...HOUSEHOLD_TABLES, ...FUNCTION_ONLY_TABLES];
-  const attributesByTable = Object.fromEntries(HOUSEHOLD_TABLES.map(table => [table, ['$id', 'family_id']]));
+  const attributesByTable = Object.fromEntries([...HOUSEHOLD_TABLES].map(table => [table, ['$id', 'family_id']]));
+  for (const table of [...PLATFORM_TABLES, ...FUNCTION_ONLY_TABLES]) {
+    attributesByTable[table] = ['$id', ...REQUIRED_TABLE_ATTRIBUTES[table]];
+  }
   const result = validateTenantSchemaManifest({ existingTables, attributesByTable });
   assert.equal(result.ok, true);
   assert.deepEqual(result.missingFamilyAttributes, []);
+  assert.deepEqual(result.missingPlatformAttributes, []);
 });
 
 
@@ -285,4 +290,23 @@ test('legacy phone-only PIN secrets cannot be used in tenant-aware login', () =>
   assert.equal(resolveMembershipLoginSecret([
     { membership_id: 'm1', family_id: 'fa' },
   ], { $id: 'm1', family_id: 'fa' }), null);
+});
+
+
+test('schema validator requires membership-bound PIN secret attributes', () => {
+  const result = validateTenantSchemaManifest({
+    existingTables: [...PLATFORM_TABLES, ...HOUSEHOLD_TABLES, ...FUNCTION_ONLY_TABLES],
+    attributesByTable: Object.fromEntries([
+      ...HOUSEHOLD_TABLES.map(table => [table, ['family_id']]),
+      ...PLATFORM_TABLES.map(table => [table, REQUIRED_TABLE_ATTRIBUTES[table]]),
+      ['member-login-secrets', ['user_id', 'phone', 'pin_hash']],
+    ]),
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.missingPlatformAttributes.some(
+    item => item.table === 'member-login-secrets' && item.attribute === 'membership_id'
+  ));
+  assert.ok(result.missingPlatformAttributes.some(
+    item => item.table === 'member-login-secrets' && item.attribute === 'family_id'
+  ));
 });
