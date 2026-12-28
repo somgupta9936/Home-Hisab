@@ -38,3 +38,5 @@ Updated: 2026-12-28
 
 - Added a membership-bound PIN-secret resolver: tenant-aware login accepts a secret only when both `membership_id` and `family_id` match the resolved active membership, and rejects duplicates, missing hashes, and legacy phone-only secrets. Added isolation tests.
 - Fixed an escaped-regex defect found by CI in phone normalization; the failing test exposed that formatted phone numbers were not being normalized as intended.
+
+- Expanded the schema gate beyond table existence: it now checks required columns for `families`, `family-memberships`, `platform-admins`, and membership-bound `member-login-secrets`, including `membership_id` and `family_id`. Added a regression test for missing secret bindings.
