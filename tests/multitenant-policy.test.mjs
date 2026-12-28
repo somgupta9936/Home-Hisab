@@ -133,3 +133,55 @@ test('server authorizer rejects a membership whose Team disagrees with family re
 test('server authorizer fails closed when trusted adapters are missing', () => {
   assert.throws(() => createTenantAuthorizer({}), /adapters are required/i);
 });
+
+
+import { buildLegacyMigrationPlan } from '../functions/member-admin/src/legacy-migration-plan.js';
+
+test('legacy migration dry-run preserves IDs and marks every existing member Free', () => {
+  const plan = buildLegacyMigrationPlan({
+    familyId: 'legacy-family',
+    teamId: 'legacy-team-new',
+    members: [
+      { $id: 'member-row-1', user_id: 'u1', phone: '9876543210', role: 'owner' },
+      { $id: 'member-row-2', phone: '9876543211', role: 'viewer' },
+    ],
+    users: [
+      { $id: 'u1', phone: '9876543210' },
+      { $id: 'u2', phone: '9876543211' },
+    ],
+    rowsByTable: {
+      expenses: [{ $id: 'expense-1', amount: 120 }],
+      income: [{ $id: 'income-1', amount: 500 }],
+    },
+    receiptFiles: [{ $id: 'receipt-1' }],
+  });
+  assert.equal(plan.mode, 'dry_run');
+  assert.equal(plan.writes_performed, 0);
+  assert.equal(plan.family.grandfathered_free, true);
+  assert.equal(plan.memberships.every(m => m.legacy_free && m.family_id === 'legacy-family'), true);
+  assert.equal(plan.memberships[1].matched_by, 'verified_phone');
+  assert.deepEqual(plan.tables[0].updates[0], {
+    row_id: 'expense-1', family_id: 'legacy-family', preserve_fields: true,
+  });
+  assert.equal(plan.receipts[0].team_id, 'legacy-team-new');
+  assert.deepEqual(plan.totals, { members: 2, rows: 2, receipts: 1 });
+});
+
+test('legacy migration planner rejects ambiguous phone mapping', () => {
+  assert.throws(() => buildLegacyMigrationPlan({
+    familyId: 'f', teamId: 't',
+    members: [{ $id: 'm1', phone: '9876543210' }],
+    users: [{ $id: 'u1', phone: '9876543210' }, { $id: 'u2', phone: '9876543210' }],
+    rowsByTable: {}, receiptFiles: [],
+  }), /safely map/i);
+});
+
+test('legacy migration planner rejects duplicate row IDs and foreign family rows', () => {
+  const base = { familyId: 'f', teamId: 't', members: [], users: [], receiptFiles: [] };
+  assert.throws(() => buildLegacyMigrationPlan({
+    ...base, rowsByTable: { expenses: [{ $id: 'x' }, { $id: 'x' }] },
+  }), /duplicate row ID/i);
+  assert.throws(() => buildLegacyMigrationPlan({
+    ...base, rowsByTable: { expenses: [{ $id: 'x', family_id: 'other' }] },
+  }), /another family/i);
+});
