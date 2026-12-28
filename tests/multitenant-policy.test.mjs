@@ -490,10 +490,10 @@ test('tenant repository scopes list and stamps tenant ownership on create', asyn
   const created = await repo.create('expenses', 'a2', { amount: 50 }, tenantA);
   assert.equal(created.family_id, 'family-a');
   assert.deepEqual(calls[1][1].permissions, [
-    'read:family-a:all',
-    'create:family-a:owner', 'create:family-a:admin', 'create:family-a:editor',
-    'update:family-a:owner', 'update:family-a:admin', 'update:family-a:editor',
-    'delete:family-a:owner', 'delete:family-a:admin',
+    'read:team-a:all',
+    'create:team-a:owner', 'create:team-a:admin', 'create:team-a:editor',
+    'update:team-a:owner', 'update:team-a:admin', 'update:team-a:editor',
+    'delete:team-a:owner', 'delete:team-a:admin',
   ]);
 });
 
