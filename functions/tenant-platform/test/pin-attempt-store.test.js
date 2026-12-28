@@ -18,6 +18,8 @@ test('PIN attempt retries a transaction conflict using freshly-read counters', a
       if (!commit) return {};
       commits += 1;
       if (commits === 1) {
+        // Simulate another request winning the commit with a newer counter.
+        current = { ...current, pin_failures: 3 };
         const conflict = new Error('Transaction conflict: row changed');
         conflict.code = 409;
         throw conflict;
@@ -32,7 +34,7 @@ test('PIN attempt retries a transaction conflict using freshly-read counters', a
     now: () => Date.parse('2026-12-28T12:00:00.000Z'),
   });
   assert.equal(result.status, 401);
-  assert.equal(current.pin_failures, 3);
+  assert.equal(current.pin_failures, 4);
   assert.equal(reads, 2);
   assert.equal(commits, 2);
 });
