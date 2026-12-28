@@ -30,3 +30,5 @@ Updated: 2026-12-28
 3. Route browser CRUD, reads, receipts, backup, and restore through tenant-scoped access.
 4. Add migration tooling with export, counts/checksums, dry-run, rollback, and grandfathered-Free mapping.
 5. Run two-household integration tests in a non-production Appwrite project before requesting approval for production migration.
+
+- Hardened the legacy migration planner: it now requires the verified owner Appwrite User ID explicitly and refuses to guess an owner from role order or the first member. The owner must map to an existing active household member; tests cover missing, foreign, inactive, and valid owner cases.
