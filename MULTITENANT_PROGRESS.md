@@ -7,7 +7,8 @@ Updated: 2026-12-28
 - Confirmed the current app is single-family only: one hard-coded Team, unfiltered table reads, global member-admin authorization, and unscoped backup/restore.
 - Added `MULTITENANT_SECURITY_AUDIT.md` with the target tenant schema, migration invariants, security boundary, and release gates.
 - Added `tests/multitenant-policy.test.mjs` for permanent legacy-Free access, new Free-plan defaults, cross-family denial, inactive-member denial, and fail-closed membership checks.
-- Executed the five policy tests locally: 5 passed, 0 failed.
+- Added reusable fail-closed server authorization primitives in `functions/member-admin/src/tenant-security.js` for exact active membership resolution, same-family admin authorization, family-scope assertions, and grandfathered-Free checks.
+- Extended policy coverage for duplicate memberships, cross-family member administration, inactive memberships, and permanent legacy-Free behavior. Executed the five new primitive tests locally: 5 passed, 0 failed. (The earlier five policy tests remain separate.)
 
 ## Not yet implemented
 - No multi-tenant runtime or member-admin changes have been deployed.
@@ -16,7 +17,7 @@ Updated: 2026-12-28
 - The legacy migration and tenant-isolation integration tests still need implementation and a non-production environment.
 
 ## Next engineering sequence
-1. Add platform/family schema and server-side tenant membership APIs.
+1. Add platform/family schema and server-side tenant membership APIs. The new helper is not yet wired into the live member-admin handler.
 2. Convert member-admin login/create/PIN reset to family-bound operations.
 3. Route browser CRUD, reads, receipts, backup, and restore through tenant-scoped access.
 4. Add migration tooling with export, counts/checksums, dry-run, rollback, and grandfathered-Free mapping.
