@@ -52,3 +52,8 @@ Updated: 2026-12-28
 - Staging schema currently contains 20 tables and no household/customer rows, users, teams, functions, or storage buckets. Indexes were submitted and must be checked for final `available` status.
 - Runtime code is still not wired to this staging schema. No production app code, data, Appwrite permissions, or Cloudflare deployment has been changed.
 - Next: verify every index is available; create staging receipt bucket and tenant-aware member-admin Function; implement tenant-scoped browser data access and two-household isolation tests before any production migration.
+
+
+- Verified staging schema inventory: all 20 expected tables exist; all 16 household tables have required `family_id`; platform tables and secret bindings are present; all created indexes report `available`.
+- Created private staging receipt bucket `home-hisab-receipts` with per-file security, encryption, antivirus, metadata stripping, and image/PDF extension allowlist.
+- Staging currently contains schema and empty storage only; no household records, Auth users, Teams, or Functions have been created yet.
