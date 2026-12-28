@@ -1,5 +1,5 @@
 import { Client, ID, Users, Teams, TablesDB, Query } from 'node-appwrite';
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { hashPin, normalizePhone, verifyPin } from './policy.js';
 
 const DATABASE = process.env.HOME_HISAB_DATABASE_ID || 'home-hisab-db';
 const FAMILIES = 'families';
@@ -10,21 +10,6 @@ const HOUSEHOLD_TABLES = [
   'account-purchases', 'finance-transactions', 'loan-accounts',
   'finance-accounts', 'credit-cards', 'loan-payments',
 ];
-
-function hashPin(pin) {
-  const salt = randomBytes(16);
-  return `${salt.toString('hex')}:${scryptSync(String(pin), salt, 64).toString('hex')}`;
-}
-
-function verifyPin(pin, stored) {
-  try {
-    const [saltHex, hashHex] = String(stored || '').split(':');
-    const salt = Buffer.from(saltHex, 'hex');
-    const expected = Buffer.from(hashHex, 'hex');
-    if (salt.length !== 16 || expected.length !== 64) return false;
-    return timingSafeEqual(scryptSync(String(pin), salt, 64), expected);
-  } catch { return false; }
-}
 
 function responseError(res, status, message) {
   return res.json({ ok: false, message }, status);
@@ -79,7 +64,7 @@ export default async ({ req, res, log, error }) => {
 
     if (action === 'login') {
       const familyId = String(body.familyId || '');
-      const phone = String(body.phone || '').replace(/\D/g, '').slice(-10);
+      const phone = normalizePhone(body.phone);
       const pin = String(body.pin || '');
       if (!familyId || !/^\d{10}$/.test(phone) || !/^\d{4}$/.test(pin)) {
         return responseError(res, 400, 'Household, 10-digit mobile and 4-digit PIN are required.');
