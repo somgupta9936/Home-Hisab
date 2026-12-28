@@ -9,10 +9,12 @@ if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySel
 // Use team-scoped read/update permissions so both editors and admins satisfy Appwrite's role check.
 // Scope permissions to the authenticated member's actual team role.
 // Editors may grant only the editor role; only the owner grants owner-delete rights.
-// Appwrite JS Role.team expects the team roles as an array, not a bare string.
+// Appwrite Web SDK Role.team(teamId, role) takes a single role string.
+// Editors may create rows only with permissions they are allowed to grant.
+// The owner gets delete access to rows created in the owner's own session; editors never grant owner-only roles.
 const familyRowPerms=()=>canAdmin()
-  ?[Permission.read(Role.team(FAMILY_TEAM)),Permission.update(Role.team(FAMILY_TEAM)),Permission.delete(Role.team(FAMILY_TEAM,['owner']))]
-  :[Permission.read(Role.team(FAMILY_TEAM,['editor'])),Permission.update(Role.team(FAMILY_TEAM,['editor']))];
+  ?[Permission.read(Role.team(FAMILY_TEAM)),Permission.update(Role.team(FAMILY_TEAM)),Permission.delete(Role.user(state.user.$id))]
+  :[Permission.read(Role.team(FAMILY_TEAM,'editor')),Permission.update(Role.team(FAMILY_TEAM,'editor'))];
 const rowPerms=()=>familyRowPerms();
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
