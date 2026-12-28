@@ -1,0 +1,23 @@
+# Home Hisab multi-tenant progress
+
+Updated: 2026-12-28
+
+## Completed on branch `commercial-multitenant`
+- Audited the current browser runtime and member-admin function.
+- Confirmed the current app is single-family only: one hard-coded Team, unfiltered table reads, global member-admin authorization, and unscoped backup/restore.
+- Added `MULTITENANT_SECURITY_AUDIT.md` with the target tenant schema, migration invariants, security boundary, and release gates.
+- Added `tests/multitenant-policy.test.mjs` for permanent legacy-Free access, new Free-plan defaults, cross-family denial, inactive-member denial, and fail-closed membership checks.
+- Executed the five policy tests locally: 5 passed, 0 failed.
+
+## Not yet implemented
+- No multi-tenant runtime or member-admin changes have been deployed.
+- No Appwrite schema, permissions, rows, users, teams, or receipt files have been modified.
+- No Cloudflare Worker or live website deployment has been changed.
+- The legacy migration and tenant-isolation integration tests still need implementation and a non-production environment.
+
+## Next engineering sequence
+1. Add platform/family schema and server-side tenant membership APIs.
+2. Convert member-admin login/create/PIN reset to family-bound operations.
+3. Route browser CRUD, reads, receipts, backup, and restore through tenant-scoped access.
+4. Add migration tooling with export, counts/checksums, dry-run, rollback, and grandfathered-Free mapping.
+5. Run two-household integration tests in a non-production Appwrite project before requesting approval for production migration.
