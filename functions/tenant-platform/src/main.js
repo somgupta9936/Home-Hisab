@@ -145,6 +145,7 @@ export default async ({ req, res, log, error }) => {
       let familyCreated = false;
       let teamMemberCreated = false;
       let familyMemberCreated = false;
+      let ownerProfileCreated = false;
       try {
         await teams.create({ teamId, name: displayName });
         teamCreated = true;
@@ -168,6 +169,21 @@ export default async ({ req, res, log, error }) => {
           permissions: [],
         });
         familyMemberCreated = true;
+        const owner = await users.get({ userId });
+        await tables.createRow({
+          databaseId: DATABASE, tableId: 'family-members', rowId: ID.unique(),
+          data: {
+            family_id: familyId,
+            name: String(owner.name || 'Owner').slice(0, 120),
+            role: 'owner',
+            can_edit: true,
+            active: true,
+            email: owner.email || '',
+            user_id: userId,
+          },
+          permissions: [],
+        });
+        ownerProfileCreated = true;
         return res.json({
           ok: true, household: {
             familyId, displayName, role: 'owner', plan: 'free',
@@ -180,6 +196,15 @@ export default async ({ req, res, log, error }) => {
           if (!condition) return;
           try { await fn(); } catch (e) { rollbackErrors.push(String(e?.message || e)); }
         };
+        await rollback(ownerProfileCreated, async () => {
+          const profiles = await tables.listRows({
+            databaseId: DATABASE, tableId: 'family-members',
+            queries: [Query.equal('family_id', familyId), Query.equal('user_id', userId), Query.limit(2)],
+          });
+          for (const profile of profiles.rows || []) {
+            await tables.deleteRow({ databaseId: DATABASE, tableId: 'family-members', rowId: profile.$id });
+          }
+        });
         await rollback(familyMemberCreated, () => tables.deleteRow({ databaseId: DATABASE, tableId: MEMBERSHIPS, rowId: membershipId }));
         await rollback(teamMemberCreated, async () => {
           const list = await teams.listMemberships({ teamId });
