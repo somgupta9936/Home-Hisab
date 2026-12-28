@@ -8,6 +8,7 @@ Updated: 2026-12-28
 - Added `MULTITENANT_SECURITY_AUDIT.md` with the target tenant schema, migration invariants, security boundary, and release gates.
 - Added `tests/multitenant-policy.test.mjs` for permanent legacy-Free access, new Free-plan defaults, cross-family denial, inactive-member denial, and fail-closed membership checks.
 - Added reusable fail-closed server authorization primitives in `functions/member-admin/src/tenant-security.js` for exact active membership resolution, same-family admin authorization, family-scope assertions, and grandfathered-Free checks.
+- Added `TENANT_SCHEMA_MIGRATION_CONTRACT.md` documenting the exact platform/data table fields, family-bound login rules, per-family Team permissions, legacy-Free invariants, dry-run migration sequence, and two-household release gates.
 - Extended policy coverage for duplicate memberships, cross-family member administration, inactive memberships, and permanent legacy-Free behavior. Executed the five new primitive tests locally: 5 passed, 0 failed. (The earlier five policy tests remain separate.)
 
 ## Not yet implemented
