@@ -35,6 +35,13 @@ export const REQUIRED_FAMILY_ATTRIBUTES = Object.freeze([
   'family_id',
 ]);
 
+export const REQUIRED_TABLE_ATTRIBUTES = Object.freeze({
+  families: ['owner_user_id', 'team_id', 'display_name', 'plan', 'subscription_status', 'grandfathered_free'],
+  'family-memberships': ['family_id', 'team_id', 'user_id', 'phone', 'role', 'active', 'legacy_free'],
+  'platform-admins': ['user_id'],
+  'member-login-secrets': ['family_id', 'membership_id', 'user_id', 'pin_hash'],
+});
+
 export function validateTenantSchemaManifest({ existingTables, attributesByTable }) {
   if (!Array.isArray(existingTables) || !attributesByTable || typeof attributesByTable !== 'object') {
     throw new Error('A complete Appwrite schema inventory is required.');
@@ -50,12 +57,20 @@ export function validateTenantSchemaManifest({ existingTables, attributesByTable
       .map(attribute => ({ table, attribute }));
   });
   const secretTableMissing = FUNCTION_ONLY_TABLES.filter(table => !tableSet.has(table));
+  const missingPlatformAttributes = [...PLATFORM_TABLES, ...FUNCTION_ONLY_TABLES].flatMap(table => {
+    if (!tableSet.has(table)) return [];
+    const attributes = new Set(attributesByTable[table] || []);
+    return (REQUIRED_TABLE_ATTRIBUTES[table] || [])
+      .filter(attribute => !attributes.has(attribute))
+      .map(attribute => ({ table, attribute }));
+  });
   return Object.freeze({
     ok: !missingHouseholdTables.length && !missingPlatformTables.length &&
-      !missingFamilyAttributes.length && !secretTableMissing.length,
+      !missingFamilyAttributes.length && !secretTableMissing.length && !missingPlatformAttributes.length,
     missingHouseholdTables,
     missingPlatformTables,
     missingFamilyAttributes,
+    missingPlatformAttributes,
     secretTableMissing,
     householdTableCount: HOUSEHOLD_TABLES.length,
   });
