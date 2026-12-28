@@ -112,24 +112,6 @@ export default async ({ req, res, error }) => {
     const tables = new TablesDB(client);
     const context = await tenantContext(tables, userId, familyId);
 
-    if (action === 'createTransaction') {
-      const ttl = Math.min(300, Math.max(30, Number(body.ttl) || 60));
-      const transaction = await tables.createTransaction({ ttl });
-      return res.json({ ok: true, transaction });
-    }
-
-    if (action === 'updateTransaction') {
-      const transactionId = String(body.transactionId || '');
-      if (!transactionId || (body.commit !== true && body.rollback !== true) ||
-          (body.commit === true && body.rollback === true)) {
-        return jsonError(res, 400, 'A transaction ID and exactly one finalization action are required.');
-      }
-      const result = await tables.updateTransaction({
-        transactionId, commit: body.commit === true, rollback: body.rollback === true,
-      });
-      return res.json({ ok: true, transaction: result });
-    }
-
     if (action === 'list') {
       assertTable(tableId, READ_TABLES);
       const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
