@@ -376,3 +376,81 @@ test('receipt storage paths are namespaced by family and validate object IDs', (
   assert.throws(() => buildFamilyReceiptFolder(tenantA, '../other-family'), /valid receipt/i);
   assert.throws(() => buildFamilyReceiptFolder(null, 'receipt-1'), /verified tenant context/i);
 });
+
+
+import { createHouseholdForUser } from '../functions/member-admin/src/tenant-family-service.js';
+
+function householdAdapters(overrides = {}) {
+  const calls = [];
+  let next = 0;
+  const adapters = {
+    uniqueId: () => `generated-${++next}`,
+    createTeam: async input => calls.push(['createTeam', input]),
+    deleteTeam: async input => calls.push(['deleteTeam', input]),
+    createTeamMembership: async input => calls.push(['createTeamMembership', input]),
+    deleteTeamMembership: async input => calls.push(['deleteTeamMembership', input]),
+    createFamily: async input => calls.push(['createFamily', input]),
+    deleteFamily: async input => calls.push(['deleteFamily', input]),
+    createFamilyMembership: async input => calls.push(['createFamilyMembership', input]),
+    deleteFamilyMembership: async input => calls.push(['deleteFamilyMembership', input]),
+    ...overrides,
+  };
+  return { adapters, calls };
+}
+
+test('new household bootstrap creates isolated owner Team and starts on non-grandfathered Free', async () => {
+  const { adapters, calls } = householdAdapters();
+  const result = await createHouseholdForUser({ userId: 'auth-user-1', displayName: 'My Home' }, adapters);
+  assert.equal(result.familyId, 'generated-1');
+  assert.equal(result.teamId, 'generated-2');
+  assert.equal(result.membershipId, 'generated-3');
+  assert.equal(result.plan, 'free');
+  assert.equal(result.grandfatheredFree, false);
+  assert.deepEqual(calls[0], ['createTeam', { teamId: 'generated-2', name: 'My Home' }]);
+  assert.deepEqual(calls[1], ['createFamily', {
+    familyId: 'generated-1',
+    owner_user_id: 'auth-user-1',
+    team_id: 'generated-2',
+    display_name: 'My Home',
+    plan: 'free',
+    subscription_status: 'free',
+    grandfathered_free: false,
+  }]);
+  assert.deepEqual(calls[2], ['createTeamMembership', {
+    teamId: 'generated-2', userId: 'auth-user-1', roles: ['owner'],
+  }]);
+  assert.deepEqual(calls[3], ['createFamilyMembership', {
+    membershipId: 'generated-3',
+    family_id: 'generated-1',
+    team_id: 'generated-2',
+    user_id: 'auth-user-1',
+    role: 'owner',
+    active: true,
+    legacy_free: false,
+  }]);
+});
+
+test('household bootstrap requires verified user and valid household name', async () => {
+  const { adapters } = householdAdapters();
+  await assert.rejects(() => createHouseholdForUser({ userId: '', displayName: 'Home' }, adapters), /authenticated user/i);
+  await assert.rejects(() => createHouseholdForUser({ userId: 'u1', displayName: '  ' }, adapters), /household name/i);
+  await assert.rejects(() => createHouseholdForUser({ userId: 'u1', displayName: 'x'.repeat(121) }, adapters), /household name/i);
+});
+
+test('household bootstrap rolls back partially provisioned resources on failure', async () => {
+  const { adapters, calls } = householdAdapters({
+    createFamilyMembership: async () => { throw new Error('membership write failed'); },
+  });
+  await assert.rejects(
+    () => createHouseholdForUser({ userId: 'auth-user-1', displayName: 'Home' }, adapters),
+    error => {
+      assert.match(error.message, /rolled back/i);
+      assert.match(error.cause.message, /membership write failed/i);
+      return true;
+    }
+  );
+  assert.deepEqual(calls.map(call => call[0]), [
+    'createTeam', 'createFamily', 'createTeamMembership',
+    'deleteTeamMembership', 'deleteFamily', 'deleteTeam',
+  ]);
+});
