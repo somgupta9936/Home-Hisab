@@ -475,11 +475,11 @@ test('tenant repository scopes list and stamps tenant ownership on create', asyn
     tablesDb: fakeDb,
     query: { equal: (key, value) => ({ type: 'equal', key, value }) },
     permissionAdapters: {
-      teamRole: teamId => ({ teamId }),
-      read: () => 'read',
-      create: () => 'create',
-      update: () => 'update',
-      delete: () => 'delete',
+      teamRole: (teamId, role) => role ? `${teamId}:${role}` : `${teamId}:all`,
+      read: role => `read:${role}`,
+      create: role => `create:${role}`,
+      update: role => `update:${role}`,
+      delete: role => `delete:${role}`,
     },
   });
   const listed = await repo.list('expenses', [], tenantA);
@@ -489,7 +489,12 @@ test('tenant repository scopes list and stamps tenant ownership on create', asyn
   ]);
   const created = await repo.create('expenses', 'a2', { amount: 50 }, tenantA);
   assert.equal(created.family_id, 'family-a');
-  assert.deepEqual(calls[1][1].permissions, ['read', 'create', 'update', 'delete']);
+  assert.deepEqual(calls[1][1].permissions, [
+    'read:family-a:all',
+    'create:family-a:owner', 'create:family-a:admin', 'create:family-a:editor',
+    'update:family-a:owner', 'update:family-a:admin', 'update:family-a:editor',
+    'delete:family-a:owner', 'delete:family-a:admin',
+  ]);
 });
 
 test('tenant repository refuses cross-family list results, update and delete', async () => {
