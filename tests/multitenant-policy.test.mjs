@@ -141,6 +141,7 @@ test('legacy migration dry-run preserves IDs and marks every existing member Fre
   const plan = buildLegacyMigrationPlan({
     familyId: 'legacy-family',
     teamId: 'legacy-team-new',
+    legacyOwnerUserId: 'u1',
     members: [
       { $id: 'member-row-1', user_id: 'u1', phone: '9876543210', role: 'owner' },
       { $id: 'member-row-2', phone: '9876543211', role: 'viewer' },
@@ -177,7 +178,7 @@ test('legacy migration planner rejects ambiguous phone mapping', () => {
 });
 
 test('legacy migration planner rejects duplicate row IDs and foreign family rows', () => {
-  const base = { familyId: 'f', teamId: 't', members: [], users: [], receiptFiles: [] };
+  const base = { familyId: 'f', teamId: 't', legacyOwnerUserId: 'u1', members: [], users: [], receiptFiles: [] };
   assert.throws(() => buildLegacyMigrationPlan({
     ...base, rowsByTable: { expenses: [{ $id: 'x' }, { $id: 'x' }] },
   }), /duplicate row ID/i);
@@ -222,4 +223,22 @@ test('schema validator passes only when all platform and household tables are pr
   const result = validateTenantSchemaManifest({ existingTables, attributesByTable });
   assert.equal(result.ok, true);
   assert.deepEqual(result.missingFamilyAttributes, []);
+});
+
+
+test('legacy migration requires an explicit active owner mapping', () => {
+  const common = {
+    familyId: 'f', teamId: 't',
+    members: [{ $id: 'm1', user_id: 'u1', phone: '9876543210', role: 'viewer', active: true }],
+    users: [{ $id: 'u1', phone: '9876543210' }],
+    rowsByTable: {}, receiptFiles: [],
+  };
+  assert.throws(() => buildLegacyMigrationPlan(common), /verified legacy owner user IDs/i);
+  assert.throws(() => buildLegacyMigrationPlan({ ...common, legacyOwnerUserId: 'u2' }), /existing household member/i);
+  assert.throws(() => buildLegacyMigrationPlan({
+    ...common, legacyOwnerUserId: 'u1',
+    members: [{ ...common.members[0], active: false }],
+  }), /active household member/i);
+  const plan = buildLegacyMigrationPlan({ ...common, legacyOwnerUserId: 'u1' });
+  assert.equal(plan.family.owner_user_id, 'u1');
 });
