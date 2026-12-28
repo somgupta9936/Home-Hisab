@@ -39,3 +39,18 @@ test('viewer can read but only owner/admin can delete', () => {
   assert.match(source, /requireRole\(context, \['owner', 'admin', 'editor'\]\)/);
   assert.match(source, /requireRole\(context, \['owner', 'admin'\]\)/);
 });
+
+test('database transactions are bound to the authenticated family and user', () => {
+  assert.match(source, /const TENANT_TRANSACTIONS = 'tenant-transactions'/);
+  assert.match(source, /Query\.equal\('transaction_id', transactionId\)/);
+  assert.match(source, /Query\.equal\('family_id', context\.familyId\)/);
+  assert.match(source, /Query\.equal\('user_id', context\.userId\)/);
+  assert.match(source, /Transaction is not owned by this household session/);
+});
+
+test('transaction create, row writes and commit validate tenant transaction ownership', () => {
+  assert.match(source, /action === 'createTransaction'/);
+  assert.match(source, /action === 'updateTransaction'/);
+  assert.match(source, /if \(transactionId\) await requireTenantTransaction\(tables, transactionId, context\)/);
+  assert.match(source, /tableId: TENANT_TRANSACTIONS, rowId: registry\.\$id/);
+});
