@@ -6,15 +6,13 @@ const RECEIPTS='home-hisab-receipts';
 const FAMILY_TEAM='home-hisab-family';
 const {Client,Account,Teams,TablesDB,Storage,Functions,ID,Query,Permission,Role}=window.Appwrite||{};
 if(!Client||!Account||!Teams||!TablesDB||!Storage||!Functions){document.querySelector('#authMsg').textContent='Appwrite SDK लोड नहीं हुआ। पेज Refresh करें या इंटरनेट कनेक्शन जाँचें।';throw new Error('Appwrite Web SDK failed to load');}
-// Use team-scoped read/update permissions so both editors and admins satisfy Appwrite's role check.
-// Scope permissions to the authenticated member's actual team role.
-// Editors may grant only the editor role; only the owner grants owner-delete rights.
-// Appwrite Web SDK Role.team(teamId, role) takes a single role string.
-// Editors may create rows only with permissions they are allowed to grant.
-// The owner gets delete access to rows created in the owner's own session; editors never grant owner-only roles.
-const familyRowPerms=()=>canAdmin()
-  ?[Permission.read(Role.team(FAMILY_TEAM)),Permission.update(Role.team(FAMILY_TEAM)),Permission.delete(Role.user(state.user.$id))]
-  :[Permission.read(Role.team(FAMILY_TEAM,'editor')),Permission.update(Role.team(FAMILY_TEAM,'editor'))];
+// All family members must be able to read and update shared household rows.
+// Each creator gets delete permission only for their own row; editors never grant owner-only roles.
+const familyRowPerms=()=>[
+  Permission.read(Role.team(FAMILY_TEAM)),
+  Permission.update(Role.team(FAMILY_TEAM)),
+  Permission.delete(Role.user(state.user.$id))
+];
 const rowPerms=()=>familyRowPerms();
 const client=new Client().setEndpoint(ENDPOINT).setProject(PROJECT);
 const account=new Account(client), teams=new Teams(client), db=new TablesDB(client), storage=new Storage(client), functions=new Functions(client);
