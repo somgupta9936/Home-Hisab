@@ -6,7 +6,11 @@ self.addEventListener("fetch",event=>{
  const req=event.request,url=new URL(req.url);
  if(req.method!=="GET"||url.origin!==self.location.origin||url.pathname.startsWith("/v1/"))return;
  if(url.pathname.startsWith("/api/"))return;
- if(url.pathname==="/app.runtime.js"){\n  event.respondWith(fetch(req,{cache:"no-store"}));\n  return;\n }\n if(["/","/index.html"].includes(url.pathname)){
+ if(url.pathname==="/app.runtime.js"){
+  event.respondWith(fetch(req,{cache:"no-store"}));
+  return;
+ }
+ if(["/","/index.html"].includes(url.pathname)){
   event.respondWith(fetch(req).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy));}return res;}).catch(()=>caches.match(req).then(hit=>hit||caches.match("/index.html"))));
   return;
  }
